@@ -1,0 +1,31 @@
+[Unit]
+# If the panel is removed and accounts stay, their websites still need this.
+X-StaysWithAccounts=yes
+Description=PanelKeel gate to the PHP of the accounts
+Requires=panelkeel-gate.socket
+After=panelkeel-gate.socket
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-gate
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-gate
+LogsDirectoryMode=0700
+User=panelkeel-gate
+LimitNOFILE=16384
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX
+SystemCallArchitectures=native
+Restart=on-failure

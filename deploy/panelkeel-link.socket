@@ -1,0 +1,13 @@
+[Unit]
+Description=PanelKeel way to other database servers
+
+[Socket]
+ListenStream=/run/panelkeel-link.sock
+# Only root may use it, which is the broker.
+SocketMode=0600
+# One program for each connection.
+Accept=yes
+MaxConnections=128
+
+[Install]
+WantedBy=sockets.target

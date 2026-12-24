@@ -1,0 +1,32 @@
+[package]
+name = "panelkeel-files"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+panelkeel-proto.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+bzip2 = "0.6"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+flate2 = "1"
+getrandom = "0.4"
+nix = { version = "0.31", default-features = false, features = ["fs", "process", "resource", "user"] }
+regex = "1"
+rustix = { version = "1", features = ["fs"] }
+serde.workspace = true
+tar = { version = "0.4", default-features = false }
+zip = { version = "9", default-features = false, features = ["deflate", "bzip2"] }
+ssh-key = { version = "0.7.1", default-features = false, features = ["std", "rsa", "ed25519", "ecdsa", "encryption", "getrandom"] }
+sha-crypt = "0.6"
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
+
+[dev-dependencies]
+rustix = { version = "1", features = ["process", "fs"] }
+tempfile = "3"

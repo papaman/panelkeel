@@ -1,0 +1,13 @@
+[Unit]
+Description=PanelKeel software job %i
+# Two at once would wait for each other's lock, and a restart must not repeat one that was half done.
+RefuseManualStop=yes
+CollectMode=inactive-or-failed
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/panelkeel/panelkeel-software %i
+TimeoutStartSec=infinity
+LogsDirectory=panelkeel
+LogsDirectoryMode=0700
+# No sandbox: the scripts of the packages that it installs may change anything on the server.

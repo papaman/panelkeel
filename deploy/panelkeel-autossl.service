@@ -1,0 +1,33 @@
+[Unit]
+Description=PanelKeel automatic certificates
+Requires=panelkeel-broker.service
+After=panelkeel-broker.service network-online.target
+Wants=network-online.target
+# Written by deploy/setup/30-ssl.sh once an authority was chosen.
+ConditionPathExists=/etc/panelkeel/autossl.env
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-autossl
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-autossl
+LogsDirectoryMode=0700
+EnvironmentFile=/etc/panelkeel/autossl.env
+User=panelkeel-autossl
+StateDirectory=panelkeel-autossl
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=multi-user.target

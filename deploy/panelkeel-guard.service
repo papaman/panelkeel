@@ -1,0 +1,30 @@
+[Unit]
+Description=PanelKeel sign-in protection for mail
+After=panelkeel-broker.service
+Wants=panelkeel-broker.service
+Before=dovecot.service
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-login-guard serve
+Environment=PANELKEEL_POLICY_KEY_FILE=/etc/panelkeel/policy.key
+User=panelkeel-guard
+# For its port below 1024, which no account can take while it restarts.
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,15 @@
+target/
+*.pem
+*.key
+*.env
+*.vhd
+*.vhdx
+*.vdi
+*.vmdk
+*.qcow2
+*.iso
+*.img
+id_*
+# Notes and keys of the private test machine.
+.claude/
+__pycache__/

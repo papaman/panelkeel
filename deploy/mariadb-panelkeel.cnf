@@ -1,0 +1,10 @@
+# Written by the panel. Changes here are overwritten.
+# Installed as /etc/mysql/mariadb.conf.d/90-panelkeel.cnf and used by tests/db.sh.
+[mariadbd]
+# Only programs on this machine. An administrator can open the server with update_sql_config.
+bind-address = 127.0.0.1
+# Otherwise every customer could place table files outside the data directory
+# with CREATE TABLE ... DATA DIRECTORY, which needs no privilege.
+symbolic-links = 0
+# One customer's program must not use up every connection.
+max_user_connections = 30

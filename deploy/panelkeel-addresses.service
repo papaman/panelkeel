@@ -1,0 +1,26 @@
+[Unit]
+# Websites may need these addresses.
+X-StaysWithAccounts=yes
+Description=PanelKeel additional IP addresses
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/etc/panelkeel/addresses.batch
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# The broker writes the file, and asks for the addresses afterwards. One that
+# cannot be added must not keep the others away.
+ExecStart=-ip -force -batch /etc/panelkeel/addresses.batch
+CapabilityBoundingSet=CAP_NET_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_NETLINK AF_UNIX
+SystemCallArchitectures=native
+MemoryDenyWriteExecute=yes
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,13 @@
+[Unit]
+# If the panel is removed and accounts stay, their websites still need this.
+X-StaysWithAccounts=yes
+Description=The way from Apache to the PHP of the accounts
+
+[Socket]
+ListenStream=/run/panelkeel-gate.sock
+SocketUser=www-data
+SocketMode=0600
+Backlog=4096
+
+[Install]
+WantedBy=sockets.target

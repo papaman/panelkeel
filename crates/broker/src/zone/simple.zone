@@ -1,0 +1,9 @@
+; Variables, such as %domain%, get their values when a zone is made.
+; A line with a variable that has no value is left out.
+%domain%.	%nsttl%	IN	SOA	%nameserver%. %rpemail%. ( %serial% 3600 1800 1209600 86400 )
+%domain%.	%nsttl%	IN	NS	%nameserver%.
+%domain%.	%nsttl%	IN	NS	%nameserver2%.
+%domain%.	%nsttl%	IN	NS	%nameserver3%.
+%domain%.	%nsttl%	IN	NS	%nameserver4%.
+%domain%.	%ttl%	IN	A	%ip%
+%domain%.	%ttl%	IN	AAAA	%ipv6%

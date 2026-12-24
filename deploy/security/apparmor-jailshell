@@ -1,0 +1,8 @@
+# Written by the panel's setup. Some systems let only named programs build a
+# view of their own, which is what the customers' shell does.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile panelkeel-jailshell /usr/libexec/panelkeel/jailshell flags=(unconfined) {
+    userns,
+}

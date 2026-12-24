@@ -1,0 +1,27 @@
+[Unit]
+Description=PanelKeel runner of hooks and plugins
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-runner
+LogsDirectory=panelkeel-runner
+LogsDirectoryMode=0700
+RuntimeDirectory=panelkeel-runner
+# Only root, and so only the broker, may ask for something.
+RuntimeDirectoryMode=0700
+Restart=on-failure
+# What it starts belongs to the server's owner and may need the network, any
+# file and set-user-ID programs such as sendmail. So this unit takes away only
+# what such programs do not need.
+DevicePolicy=closed
+CapabilityBoundingSet=~CAP_MKNOD CAP_SYS_RAWIO CAP_SYS_MODULE CAP_SYS_BOOT CAP_SYS_TIME CAP_BPF CAP_PERFMON
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictRealtime=yes
+SystemCallArchitectures=native
+TasksMax=1024
+
+[Install]
+WantedBy=multi-user.target

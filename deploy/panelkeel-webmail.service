@@ -1,0 +1,38 @@
+[Unit]
+X-StopsWithThePanel=webmail
+Description=PanelKeel webmail
+After=network.target dovecot.service exim4.service
+
+[Service]
+# A PHP of its own, apart from the one for websites, that is never root.
+ExecStart=/etc/panelkeel-webmail/php-fpm --nodaemonize --fpm-config /etc/panelkeel-webmail/php-fpm.conf
+User=panelkeel-webmail
+RuntimeDirectory=panelkeel-webmail
+# The web service is in the group. Nobody else may talk to PHP.
+RuntimeDirectoryMode=0750
+StateDirectory=panelkeel-webmail
+StateDirectoryMode=0700
+LogsDirectory=panelkeel-webmail
+LogsDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+# It talks to the mail servers of this machine and to nobody else.
+IPAddressDeny=any
+IPAddressAllow=localhost
+InaccessiblePaths=-/run/panelkeel -/run/mysqld -/var/lib/mysql -/etc/panelkeel -/var/www
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

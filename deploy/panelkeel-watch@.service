@@ -1,0 +1,38 @@
+[Unit]
+Description=PanelKeel network view, one question
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-watch
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# It sees the network, so it may do nothing else: a user that exists only while it runs, and no files.
+DynamicUser=yes
+# Rules for the firewall can be a few megabytes.
+RuntimeMaxSec=70
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=128M
+TasksMax=32
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077

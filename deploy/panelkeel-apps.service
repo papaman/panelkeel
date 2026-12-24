@@ -1,0 +1,45 @@
+[Unit]
+# Said when the panel is removed and accounts stay.
+X-StopsWithThePanel=Node.js and Python apps of customers
+Description=PanelKeel apps of customers
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-apps
+User=panelkeel-apps
+SupplementaryGroups=www-data
+# To become a customer and to end what customers run. The customer's side gives these up first.
+AmbientCapabilities=CAP_SETUID CAP_SETGID CAP_KILL
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_KILL
+NoNewPrivileges=yes
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-apps
+LogsDirectoryMode=0700
+RuntimeDirectory=panelkeel-apps
+# Open, because the web server reaches the apps' sockets in it. Each part inside is closed by its own mode.
+RuntimeDirectoryMode=0755
+# The service makes a group with limits for each account.
+Delegate=memory pids
+TasksMax=16384
+MemoryMax=80%
+# One app that takes too much memory must not end all others.
+OOMPolicy=continue
+Restart=on-failure
+# These hold for everything that customers run here.
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+# Accounts do not see each other's programs.
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,33 @@
+[package]
+name = "panelkeel-admin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+panelkeel-places.workspace = true
+base64.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+panelkeel-log.workspace = true
+panelkeel-api.workspace = true
+panelkeel-proto.workspace = true
+panelkeel-software.workspace = true
+panelkeel-uapi.workspace = true
+regex = "1"
+serde.workspace = true
+serde_json.workspace = true
+ipnet = "2"
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+form_urlencoded = "1"
+
+[dev-dependencies]
+panelkeel-broker = { path = "../broker" }
+panelkeel-testing = { path = "../testing" }
+tempfile = "3"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }

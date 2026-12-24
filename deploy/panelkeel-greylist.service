@@ -1,0 +1,35 @@
+[Unit]
+Description=PanelKeel greylisting: unknown mail servers have to try again
+Requires=panelkeel-greylist.socket
+After=panelkeel-greylist.socket
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-greylist
+StandardInput=socket
+StandardOutput=journal
+StandardError=journal
+StateDirectory=panelkeel-greylist
+StateDirectoryMode=0700
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-greylist
+LogsDirectoryMode=0700
+User=panelkeel-greylist
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=512M
+# It asks name servers for SPF records.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+UMask=0077
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

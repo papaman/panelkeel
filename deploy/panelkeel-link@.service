@@ -1,0 +1,40 @@
+[Unit]
+Description=PanelKeel way to another database server, one connection
+CollectMode=inactive-or-failed
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-link
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+# It sees the network, so it may do nothing else: a user of its own, and no files.
+# Not a dynamic user, because the SSH client wants to find its user in the system's list.
+User=panelkeel-link
+Group=panelkeel-link
+# As long as the longest copy of a database may take.
+RuntimeMaxSec=1d
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_NETLINK AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+MemoryMax=64M
+TasksMax=32
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+UMask=0077

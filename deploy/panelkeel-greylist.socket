@@ -1,0 +1,12 @@
+[Unit]
+Description=The way from the mail server to PanelKeel's greylisting
+
+[Socket]
+ListenStream=/run/panelkeel-greylist.sock
+# Exim asks before it takes a message. Only root may ask for the entries.
+SocketUser=Debian-exim
+SocketMode=0600
+Backlog=512
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,32 @@
+[Unit]
+X-StopsWithThePanel=FTP
+Description=PanelKeel FTP server
+# Every login is a question to the broker. While it is away nobody can sign in.
+After=network.target panelkeel-broker.service
+
+[Service]
+# -l the only way to sign in, -A everyone stays in their folder, -E no visitors without a login,
+# -u no system users, -U private to the account and readable by the web server, -Z refuses dangerous modes,
+# -O every file that went over, for the screen “Logs to download”,
+# -p what a firewall must let in, -Y 1 encrypted if the visitor's program asks for it.
+ExecStart=/usr/sbin/pure-ftpd -l extauth:/run/panelkeel/ftp.sock -A -E -u 1000 -U 133:022 -Z -z -D -H -c 200 -C 15 -I 15 -L 10000:10 -p 49152:65534 -Y 1 -2 /etc/panelkeel/ftp.pem -O clf:/var/log/panelkeel-ftp/transfers.log -g /run/pure-ftpd/pure-ftpd.pid
+RuntimeDirectory=pure-ftpd
+RuntimeDirectoryMode=0700
+LogsDirectory=panelkeel-ftp
+LogsDirectoryMode=0700
+# It reports success even when it could not start.
+Restart=always
+RestartSec=5
+# It becomes the account's user after the login, and needs root for that and for the folder it locks itself into.
+# These are what it keeps for itself, and it does not start without one of them.
+CapabilityBoundingSet=CAP_CHOWN CAP_DAC_READ_SEARCH CAP_SETGID CAP_SETUID CAP_NET_BIND_SERVICE CAP_SYS_CHROOT CAP_SYS_NICE CAP_AUDIT_WRITE
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+PrivateDevices=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

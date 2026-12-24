@@ -1,0 +1,18 @@
+[package]
+name = "panelkeel-jailshell"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "jailshell"
+path = "src/main.rs"
+
+[dependencies]
+panelkeel-places.workspace = true
+rustix = { version = "1", features = ["fs", "process"] }

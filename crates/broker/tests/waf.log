@@ -1,0 +1,42 @@
+--91561311-A--
+[23/Dec/2026:17:11:11.426808 +0000] ayv9tIa7s5Vj_YIzUn_XDgAAAAE 192.0.2.7 36376 192.0.2.1 80
+--91561311-B--
+GET /?q=1%27%20OR%20%271%27=%271 HTTP/1.1
+Host: shop.example
+User-Agent: curl/8.5.0
+Accept: */*
+Cookie: **************
+
+--91561311-F--
+HTTP/1.1 403 Forbidden
+Content-Length: 199
+Content-Type: text/html; charset=iso-8859-1
+
+--91561311-H--
+Message: Warning. detected SQLi using libinjection with fingerprint 's&sos' [file "/usr/share/modsecurity-crs/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "66"] [id "942100"] [msg "SQL Injection Attack Detected via libinjection"] [data "Matched Data: s&sos found within ARGS:q: 1' OR '1'='1"] [severity "CRITICAL"] [ver "OWASP_CRS/3.3.5"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "capec/1000/152/248/66"] [tag "PCI/6.5.2"]
+Message: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:anomaly_score. [file "/usr/share/modsecurity-crs/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "94"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 5)"] [severity "CRITICAL"] [ver "OWASP_CRS/3.3.5"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-generic"]
+Message: Warning. Operator GE matched 5 at TX:inbound_anomaly_score. [file "/usr/share/modsecurity-crs/rules/RESPONSE-980-CORRELATION.conf"] [line "92"] [id "980130"] [msg "Inbound Anomaly Score Exceeded (Total Inbound Score: 5 - SQLI=5,XSS=0,RFI=0,LFI=0,RCE=0,PHPI=0,HTTP=0,SESS=0): individual paranoia level scores: 5, 0, 0, 0"] [ver "OWASP_CRS/3.3.5"] [tag "event-correlation"]
+Action: Intercepted (phase 2)
+Stopwatch: 1798045108419585 7239 (- - -)
+Stopwatch2: 1798045108419585 7239; combined=5243, p1=2455, p2=2642, p3=0, p4=0, p5=145, sr=536, sw=1, l=0, gc=0
+Producer: ModSecurity for Apache/2.9.7 (http://www.modsecurity.org/); OWASP_CRS/3.3.5.
+Server: Apache/2.4.58 (Ubuntu)
+Sanitised-Request-Headers: "Authorization", "Cookie".
+Sanitised-Response-Headers: "Set-Cookie".
+Engine-Mode: "ENABLED"
+
+--91561311-Z--
+
+--5c6d7e8f-A--
+[23/Dec/2026:17:20:11.123456 +0000] aBcDeFgHiJkLmNoPqRsTuV 192.0.2.8 40002 192.0.2.1 80
+--5c6d7e8f-B--
+GET /cart?x=bad HTTP/1.1
+Host: shop.example
+
+--5c6d7e8f-F--
+HTTP/1.1 403 Forbidden
+
+--5c6d7e8f-H--
+Message: Access denied with code 403 (phase 2). Matched phrase "bad" at ARGS:x. [file "/etc/panelkeel-waf/providers/Acme/00000000000000000000000000000001/one.conf"] [line "1"] [id "4000001"] [msg "Bad"]
+--5c6d7e8f-Z--
+

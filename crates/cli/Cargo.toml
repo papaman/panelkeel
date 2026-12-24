@@ -1,0 +1,66 @@
+[package]
+name = "panelkeel-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "panelkeel_cli"
+
+[[bin]]
+name = "whmapi1"
+path = "src/main.rs"
+
+[[bin]]
+name = "uapi"
+path = "src/uapi.rs"
+
+[[bin]]
+name = "cpapi2"
+path = "src/cpapi2.rs"
+
+[[bin]]
+name = "panelkeel-scripts"
+path = "src/scripts_main.rs"
+
+[[bin]]
+name = "panelkeel-log"
+path = "src/log.rs"
+
+[[bin]]
+name = "panelkeel-extensions"
+path = "src/extensions.rs"
+
+[[bin]]
+name = "pkgacct"
+path = "src/pkgacct.rs"
+
+[[bin]]
+name = "restorepkg"
+path = "src/restorepkg.rs"
+
+[[bin]]
+name = "panelkeel-backup"
+path = "src/backup.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+panelkeel-log.workspace = true
+panelkeel-api.workspace = true
+panelkeel-proto.workspace = true
+panelkeel-uapi.workspace = true
+panelkeel-admin.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+percent-encoding = "2"
+rustix = { version = "1", features = ["process", "fs", "termios"] }
+serde_yaml_ng = "0.10"
+
+[dev-dependencies]
+panelkeel-testing = { path = "../testing" }

@@ -1,0 +1,33 @@
+[Unit]
+Description=PanelKeel root broker
+# Only an order: accounts work without a database server and without hooks too.
+After=mariadb.service panelkeel-runner.service
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-broker
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel
+LogsDirectoryMode=0700
+EnvironmentFile=/etc/panelkeel/panelkeel.env
+RuntimeDirectory=panelkeel
+# Open, because accounts reach user.sock in it. broker.sock is closed by its own mode.
+RuntimeDirectoryMode=0755
+StateDirectory=panelkeel
+StateDirectoryMode=0700
+Restart=on-failure
+# The broker needs root for user management, but no network and no devices. It
+# only names the disk of /home when it sets disk limits, which PrivateDevices would hide.
+PrivateNetwork=yes
+# Apache's own configuration test opens its listening sockets. PrivateNetwork keeps them off every real network.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK AF_INET AF_INET6
+DevicePolicy=closed
+CapabilityBoundingSet=~CAP_MKNOD CAP_SYS_RAWIO
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target

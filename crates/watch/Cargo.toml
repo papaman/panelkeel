@@ -1,0 +1,27 @@
+[package]
+name = "panelkeel-watch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+panelkeel-places.workspace = true
+panelkeel-proto.workspace = true
+panelkeel-spf.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+getrandom = "0.4"
+# The same version as the program for automatic certificates uses.
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+ipnet = "2"
+nix = { version = "0.31", default-features = false, features = ["net", "poll", "socket", "uio"] }
+md-5 = "0.11"
+serde.workspace = true
+serde_yaml_ng = "0.10"
+sha2 = "0.11"
+zip = { version = "9", default-features = false, features = ["deflate-flate2-zlib-rs"] }

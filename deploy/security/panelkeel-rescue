@@ -1,0 +1,32 @@
+#!/bin/sh
+# The way back in for the administrator, from the server's own console or a
+# rescue system: ends every block and limit for addresses, and turns off two-factor sign-in for root.
+set -u
+[ "$(id -u)" = 0 ] || { echo "Run this as root." >&2; exit 1; }
+case "${1:-}" in
+    -h | --help) echo "usage: panelkeel-rescue [ADDRESS]
+Ends all blocks after failed sign-ins and turns off two-factor sign-in for root.
+With an address, that address is also never blocked again."; exit ;;
+esac
+failed=0
+try() {
+    what=$1; shift
+    if whmapi1 --output=json "$@" 2>/dev/null | grep -q '"result": *1'; then echo "Done: $what."; else echo "FAILED: $what." >&2; failed=1; fi
+}
+# First, because it works even if the panel itself does not start.
+if nft list table inet panelkeel_guard >/dev/null 2>&1; then
+    nft delete table inet panelkeel_guard && echo "Done: the firewall blocks nobody."
+fi
+if [ -n "${1:-}" ]; then
+    whmapi1 delete_cphulk_record list_name=black skip_enabled_check=1 "ip=$1" >/dev/null 2>&1
+    try "$1 is never blocked" create_cphulk_record list_name=white skip_enabled_check=1 "ip=$1" comment=rescue
+fi
+# This also writes the firewall's rules again, without the old blocks.
+try "all blocks have ended" flush_cphulk_login_history
+try "root signs in with the password alone" twofactorauth_remove_user_config user=root
+try "root signs in from every address" allow_all_whm_root_access
+if nft list table inet panelkeel_access >/dev/null 2>&1; then
+    try "no port is closed for anyone" panelkeel_set_port_rules 'rules=[]' force=1
+    nft delete table inet panelkeel_access 2>/dev/null
+fi
+exit $failed

@@ -1,0 +1,39 @@
+[Unit]
+# Said when the panel is removed and accounts stay.
+X-StopsWithThePanel=Terminals of customers in the browser
+Description=PanelKeel terminals in the browser
+After=network-online.target
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-apps terminals
+User=panelkeel-apps
+# To become a customer and to end what customers run. The customer's side gives these up first.
+AmbientCapabilities=CAP_SETUID CAP_SETGID CAP_KILL
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_KILL
+NoNewPrivileges=yes
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-terminal
+LogsDirectoryMode=0700
+RuntimeDirectory=panelkeel-terminal
+# Accounts have no business here: the connection to a terminal is handed over.
+RuntimeDirectoryMode=0700
+# The service makes a group with limits for each account.
+Delegate=memory pids
+TasksMax=8192
+MemoryMax=80%
+OOMPolicy=continue
+Restart=on-failure
+# These hold for everything that customers run here.
+ProtectSystem=full
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelModules=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+# Without ProtectProc, ProtectKernelTunables, ProtectKernelLogs and RestrictNamespaces, which panelkeel-apps.service has:
+# the restricted shell makes namespaces and a /proc of its own, and the kernel allows that only where nothing covers /proc.
+
+[Install]
+WantedBy=multi-user.target

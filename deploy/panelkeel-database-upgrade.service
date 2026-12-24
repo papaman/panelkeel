@@ -1,0 +1,19 @@
+[Unit]
+Description=PanelKeel change of the database server's version
+# The broker writes the first. The second is left by a change that was interrupted. Then the script has
+# enabled this unit, and at the next start it goes back.
+ConditionPathExists=|/var/lib/panelkeel/database-upgrade/request
+ConditionPathExists=|/var/lib/panelkeel/database-upgrade/changing
+After=network-online.target mariadb.service
+Wants=network-online.target
+X-StartedByThePanel=yes
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /usr/libexec/panelkeel/broker/database-upgrade.sh
+EnvironmentFile=-/etc/panelkeel/panelkeel.env
+# It installs packages, so it needs what an administrator needs. A copy of large databases takes its time.
+TimeoutStartSec=6h
+
+[Install]
+WantedBy=multi-user.target

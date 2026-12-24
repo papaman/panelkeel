@@ -1,0 +1,30 @@
+[Unit]
+Description=PanelKeel backups to other servers
+Requires=panelkeel-broker.service
+After=panelkeel-broker.service network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-transport
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-transport
+LogsDirectoryMode=0700
+User=panelkeel-transport
+StateDirectory=panelkeel-transport
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

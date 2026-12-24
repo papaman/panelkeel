@@ -1,0 +1,13 @@
+[Unit]
+Description=PanelKeel network view for the broker
+
+[Socket]
+ListenStream=/run/panelkeel-watch.sock
+# Only root may ask, which is the broker.
+SocketMode=0600
+# One short program for each question.
+Accept=yes
+MaxConnections=16
+
+[Install]
+WantedBy=sockets.target

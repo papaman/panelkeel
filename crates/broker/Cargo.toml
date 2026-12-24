@@ -1,0 +1,50 @@
+[package]
+name = "panelkeel-broker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "panelkeel_broker"
+
+[dependencies]
+panelkeel-places.workspace = true
+# The same version as `rcgen` uses. Checks what providers of sign-ins signed.
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys"] }
+base64.workspace = true
+panelkeel-files.workspace = true
+panelkeel-verify.workspace = true
+panelkeel-log.workspace = true
+panelkeel-proto.workspace = true
+panelkeel-runner.workspace = true
+panelkeel-software.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+flate2 = "1"
+getrandom = "0.4"
+hmac = "0.13"
+ipnet = { version = "2", features = ["serde"] }
+nix = { version = "0.31", default-features = false, features = ["quota", "user"] }
+pem = "3"
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"] }
+regex = "1"
+psl = "2"
+rustls-pki-types = "1"
+rustix = { version = "1", features = ["event", "net", "process", "system", "fs", "param", "mount"] }
+sha-crypt = "0.6"
+sha1 = "0.11"
+sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
+time = "0.3"
+x509-parser = { version = "0.18", features = ["verify-aws"] }
+yescrypt = "0.1"
+
+[dev-dependencies]
+tempfile = "3"

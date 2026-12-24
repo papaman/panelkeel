@@ -1,0 +1,35 @@
+[Unit]
+X-StaysWithAccounts=yes
+# With the first list. Until then it would only take memory.
+X-StartedByThePanel=yes
+Description=PanelKeel mailing lists (Mailman)
+After=network.target exim4.service dovecot.service
+
+[Service]
+# The broker starts it with the first list and stops it after the last.
+ExecStart=/usr/bin/python3 /usr/lib/mailman3/bin/master --force -C /etc/mailman3/mailman.cfg
+Environment=PYTHONPATH=/usr/share/panelkeel/lists PATH=/usr/bin:/bin
+User=list
+Group=list
+RuntimeDirectory=panelkeel-lists panelkeel-lists/rest panelkeel-lists/lmtp
+# Only root reaches the program's controls, and only Exim its door for mail.
+ExecStartPre=+/bin/sh -c 'chmod 0700 /run/panelkeel-lists/rest && chgrp Debian-exim /run/panelkeel-lists/lmtp && chmod 2750 /run/panelkeel-lists/lmtp'
+UMask=0007
+NoNewPrivileges=yes
+CapabilityBoundingSet=~CAP_SYS_ADMIN CAP_NET_ADMIN CAP_SYS_PTRACE
+ProtectSystem=strict
+ReadWritePaths=/var/lib/mailman3 /var/log/mailman3
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+InaccessiblePaths=-/run/panelkeel -/run/mysqld -/var/lib/mysql -/etc/panelkeel -/var/www
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target

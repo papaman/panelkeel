@@ -1,0 +1,44 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+rust-version = "1.90"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+base64 = "0.22"
+panelkeel-api = { path = "crates/api" }
+panelkeel-log = { path = "crates/log" }
+panelkeel-proto = { path = "crates/proto" }
+panelkeel-files = { path = "crates/files" }
+panelkeel-verify = { path = "crates/verify" }
+panelkeel-broker = { path = "crates/broker" }
+panelkeel-uapi = { path = "crates/uapi" }
+panelkeel-spf = { path = "crates/spf" }
+panelkeel-places = { path = "crates/places" }
+panelkeel-runner = { path = "crates/runner" }
+panelkeel-software = { path = "crates/software" }
+panelkeel-admin = { path = "crates/admin" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# Without this, a test that makes an RSA key takes minutes.
+[profile.dev.package]
+crypto-bigint.opt-level = 3
+crypto-primes.opt-level = 3
+rsa.opt-level = 3
+bcrypt-pbkdf.opt-level = 3
+blowfish.opt-level = 3
+sha2.opt-level = 3
+
+[profile.release]
+lto = "thin"
+strip = "debuginfo"

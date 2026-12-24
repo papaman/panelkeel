@@ -1,0 +1,35 @@
+[Unit]
+Description=PanelKeel web service
+Requires=panelkeel-broker.service
+After=panelkeel-broker.service network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/libexec/panelkeel/panelkeel-web
+# The panel's own log, see "panelkeel-log --help".
+LogsDirectory=panelkeel-web
+LogsDirectoryMode=0700
+EnvironmentFile=/etc/panelkeel/panelkeel.env
+# Written by the broker for the setting "ipv6_listen".
+EnvironmentFile=-/etc/panelkeel/ipv6.env
+# Listens on 2083, 2087 and 2096, and on 2082, 2086 and 2095 to redirect. To change that, set
+# PANELKEEL_CUSTOMER_ADDRESS, PANELKEEL_ADMIN_ADDRESS, PANELKEEL_WEBMAIL_ADDRESS and the same
+# with _PLAIN_ADDRESS in a file added with "systemctl edit". The web tools
+# for databases are on 2085, PANELKEEL_DATABASE_ADDRESS, the web disk on 2078 and 2077, PANELKEEL_WEBDISK_ADDRESS
+# and _PLAIN_ADDRESS, and calendars on 2080 and 2079, PANELKEEL_CALENDARS_ADDRESS and _PLAIN_ADDRESS.
+User=panelkeel-web
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+MemoryDenyWriteExecute=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
