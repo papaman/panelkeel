@@ -14,7 +14,7 @@ The pictures show test data. [What changed lately](updates/README.md) · [Report
 
 ## What works
 
-498 of the 642 documented API 1 functions, over HTTPS and with the `whmapi1` command, and 621 of the 742 UAPI functions for customers, on port 2083 and with the `uapi` command. `cpapi2` has 247 of the 343 functions of the older API 2.
+534 of the 642 documented API 1 functions, over HTTPS and with the `whmapi1` command, and 644 of the 742 UAPI functions for customers, on port 2083 and with the `uapi` command. `cpapi2` has 247 of the 343 functions of the older API 2.
 
 | Part | What it does | Details |
 |---|---|---|
@@ -47,7 +47,7 @@ The pictures show test data. [What changed lately](updates/README.md) · [Report
 | WHMCS | Our own module for the billing system: order, suspend, upgrade, open, remove, also for resellers. Tried in WHMCS 9.1.3 | [whmcs](docs/parts/whmcs.md) |
 | Hooks | The owner's programs run before and after events and API functions, and can refuse them; the `manage_hooks` command | [hooks](docs/parts/hooks.md) |
 | Plugins | Menu entries, registered applications and their PHP and CGI pages, with the PHP classes that plugins call. No Template Toolkit yet | [plugins](docs/parts/plugins.md) |
-| Commands | `whmapi1`, `uapi`, `cpapi2`, and 11 of the administrator's scripts, such as `wwwacct`, `suspendacct` and `removeacct` | [commands](docs/parts/commands.md) |
+| Commands | `whmapi1`, `uapi`, `cpapi2`, and 30 of the 119 documented administrator scripts, such as `wwwacct`, `suspendacct` and `removeacct` | [commands](docs/parts/commands.md) |
 | PHP | Several versions side by side, one for each website, with settings and limits; hotlinks, error pages | [php](docs/parts/php.md) |
 | Software | Versions of PHP and extensions, packages of the system, updates by hand or every night, updates and repair of the panel | [software](docs/parts/software.md) |
 | Web server | Encryption, speed, index pages, logs and own text for all websites | [web server](docs/parts/webserver.md) |

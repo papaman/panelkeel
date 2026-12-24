@@ -329,14 +329,13 @@ fn plan<S: system::System>(
     caller: &Caller,
     account: &str,
     user: Option<String>,
-    domain: Option<String>,
+    domain: Option<(String, String)>,
     databases: bool,
 ) -> Result<Journal, Failure> {
     let state = &p.store.state;
     let a = p.account(account)?.clone();
     let user = user.filter(|u| u != account);
-    let domain = domain.map(|d| validate::domain(&d)).transpose().map_err(Failure::Rejected)?;
-    let domain = domain.filter(|d| *d != a.domain);
+    let domain = domain.filter(|(old, new)| old != new);
     if user.is_none() && domain.is_none() {
         return reject("The account has this name already.");
     }
@@ -394,7 +393,7 @@ fn plan<S: system::System>(
     }
     let domains = match &domain {
         None => BTreeMap::new(),
-        Some(new) => domain_names(p, caller, account, &a, new)?,
+        Some((old, new)) => domain_names(p, caller, account, &a, old, new)?,
     };
     let state = &p.store.state;
     let since = &state.mail.domains_since;
@@ -436,23 +435,26 @@ fn domain_names<S: system::System>(
     caller: &Caller,
     account: &str,
     a: &store::Account,
+    old: &str,
     new: &str,
 ) -> Result<BTreeMap<String, String>, Failure> {
     let state = &p.store.state;
-    domains::may_add(p, account, new, false)?;
+    // `domains` has the proof of a customer that the name is theirs.
+    let by_customer = !caller.is_administrator() && caller.user == account;
+    domains::may_add(p, account, new, by_customer)?;
     if !caller.is_administrator() {
         domains::reseller_may_choose(p, account, new)?;
     }
-    dns::may_have(p, account, new, domains::By::Administrator)?;
-    let map = domains::names_after(p, account, new)?;
+    dns::may_have(p, account, new, if by_customer { domains::By::Customer } else { domains::By::Administrator })?;
+    let map = domains::names_after(p, account, old, new)?;
     dns::renamed_zones(p, account, &map)?;
 
     let hostname = p.system.hostname().to_ascii_lowercase();
-    let is_old = |name: &str| name == a.domain || domains::below(name, &a.domain);
+    let is_old = |name: &str| name == old || domains::below(name, old);
     if is_old(&hostname) || dns::all_name_servers(state).any(|n| is_old(&n)) {
         return reject(format!(
             "The name of this server or of a name server is part of “{}”, so the domain must stay with its account.",
-            a.domain
+            old
         ));
     }
     let mail = state.mail.accounts.get(account);
@@ -486,21 +488,51 @@ pub(super) fn run<S: system::System>(
     databases: bool,
 ) -> Result<Reply, Failure> {
     caller.need("edit-account")?;
-    let journal = plan(p, caller, &account, user, domain, databases)?;
+    let main = p.account(&account)?.domain.clone();
+    let new = domain.map(|d| validate::domain(&d)).transpose().map_err(Failure::Rejected)?;
+    let notes = rename(p, caller, &account, user.clone(), new.map(|new| (main, new)), databases)?;
+    let user = user.unwrap_or(account);
+    let domain = p.account(&user)?.domain.clone();
+    Ok(Reply::Renamed { user, domain, notes })
+}
+
+/// One domain of the account. Whether the caller may do that was checked before.
+pub(crate) fn run_domain<S: system::System>(
+    p: &mut Inner<S>,
+    caller: &Caller,
+    account: &str,
+    old: &str,
+    new: &str,
+) -> Result<Vec<String>, Failure> {
+    rename(p, caller, account, None, Some((old.into(), new.into())), false)
+}
+
+fn rename<S: system::System>(
+    p: &mut Inner<S>,
+    caller: &Caller,
+    account: &str,
+    user: Option<String>,
+    domain: Option<(String, String)>,
+    databases: bool,
+) -> Result<Vec<String>, Failure> {
+    let old = domain.as_ref().map(|(old, _)| old.clone());
+    let journal = plan(p, caller, account, user, domain, databases)?;
     let signed: Vec<String> =
         journal.change.domains.keys().filter(|d| dns::has_keys(&p.store.state, d)).cloned().collect();
     let c = &journal.change;
-    let gid = p.system.group_id(&account).map_err(internal("look up the group"))?;
+    let gid = p.system.group_id(account).map_err(internal("look up the group"))?;
     let has = |folder: &&str| p.system.has_folder(&c.from.home, c.uid, gid, folder).unwrap_or(true);
     let site_backups = !c.domains.is_empty() && backup::SITE_BACKUPS.iter().any(has);
-    let had_zone = p.store.state.dns.zones.get(&p.account(&account)?.domain).is_some_and(|z| z.owner == account);
+    let had_zone = old.as_ref().and_then(|d| p.store.state.dns.zones.get(d)).is_some_and(|z| z.owner == account);
 
+    // Whoever asks for another domain sits in front of the panel, and the user with the password stays the same.
+    let open = if journal.change.user_changes() { vec![] } else { p.live.of_owner(account) };
     p.renaming = true;
     let done = p.rename_account(&journal);
     p.renaming = false;
+    p.live.go_on(open);
     let kept = done?;
     let c = &journal.change;
-    let a = p.account(&c.to.user)?;
 
     let mut notes = Vec::new();
     let mut note = |text: String| notes.push(text);
@@ -528,7 +560,7 @@ pub(super) fn run<S: system::System>(
     for (d, why) in &kept {
         note(format!("“{}” kept its name: {why}", d.from));
     }
-    let digests = journal.logins.with_digest(&account).filter(|l| login(l, c) != **l);
+    let digests = journal.logins.with_digest(account).filter(|l| login(l, c) != **l);
     let digests: Vec<String> = digests.map(|l| login(l, c)).collect();
     if !digests.is_empty() {
         note(format!(
@@ -554,8 +586,8 @@ pub(super) fn run<S: system::System>(
                 sites.join(", ")
             ));
         }
-        if !had_zone {
-            note(format!("This server has no DNS zone for “{}”, so its records must be set elsewhere.", a.domain));
+        if let Some(new) = old.and_then(|d| c.domains.get(&d)).filter(|_| !had_zone) {
+            note(format!("This server has no DNS zone for “{new}”, so its records must be set elsewhere."));
         }
         if !signed.is_empty() {
             note(format!(
@@ -566,7 +598,7 @@ pub(super) fn run<S: system::System>(
         }
         note("New certificates are requested when the new domain leads to this server.".into());
     }
-    Ok(Reply::Renamed { user: c.to.user.clone(), domain: a.domain.clone(), notes })
+    Ok(notes)
 }
 
 type Kept = Vec<(Database, String)>;

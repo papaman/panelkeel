@@ -29,7 +29,7 @@ places! {
     exim exim_service exim_user exim_root exim_conf exim_spool exim_logs exim_pid exim_tls
     spamd_service spamd_user spamd_options spamd_variable spamd_root
     mariadb_conf mariadb_socket phpmyadmin phpmyadmin_conf nameserver_conf clamd_socket clamd_service
-    ssh_service nobody_group authorities
+    ftp_folders ssh_service nobody_group authorities
 }
 
 const DEBIAN: &str = include_str!("../../../deploy/systems/debian.conf");

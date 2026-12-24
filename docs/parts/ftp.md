@@ -18,11 +18,12 @@
 - Encryption is offered, not required. The certificate is self-signed until the server gets one for its name ([certificates](ssl.md)), so programs warn about it until then.
 - `get_ftp_daemon_info` says `login_without_domain: 0`: only the account's own login has no domain.
 - FTP transfers are not counted as bandwidth.
-- Only Debian and Ubuntu packages are set up.
 
 ## How it works
 
 Pure-FTPd runs as `panelkeel-ftp` and knows no users. For each sign-in it asks the broker over `/run/panelkeel/ftp.sock`, which only root can open. The broker checks the password and answers with a user, a group, a folder and a limit. The server then locks the session into the folder (`chroot`) and becomes the account's user.
+
+The broker hands the folder over open, so that a customer who exchanges it for a link in between gains nothing. The server of AlmaLinux and Rocky Linux is built with `virtualchroot`: it has no real lock, and finds each file by its whole path with the account's rights. There (`FTP_FOLDERS=mounted` in `deploy/systems/redhat.conf`) the broker mounts the folder at `/run/panelkeel/ftp-folders/NAME/folder`, only among the mounts of the FTP server and behind a door for this account's group, compares it with the open one, and takes it away when the session ends. If the broker stops, these sessions lose their folder and have to sign in again. Visitors get a mount in which links lead nowhere.
 
 | File | Purpose |
 |---|---|

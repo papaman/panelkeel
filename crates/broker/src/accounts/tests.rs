@@ -277,12 +277,14 @@ fn a_log_holds_only_lines_of_its_account() {
         inner.system.stats.logs.insert("bob.example-ssl_log".into(), "secure\n".into());
         inner.system.stats.logs.insert("dora.example".into(), "hers\n".into());
         // A name of a file cannot make the line somebody else's.
-        inner.system.accounts.ftp_log =
-            line("dora", "a - bob b") + &line("bob", "proc/12/fd/0/mine") + &line("bobby", "c");
+        inner.system.accounts.ftp_log = line("dora", "a - bob b")
+            + &line("bob", "proc/12/fd/0/mine")
+            + &line("bobby", "c")
+            + &line("bob", "run/panelkeel/ftp-folders/ab12/folder/too");
     }
     let visits = |domain: &str| Log::Visits { domain: domain.into() };
     assert_eq!(log(&p, Auth::LocalRoot, "bob", visits("bob.example")).unwrap(), "plain\nsecure\n");
-    assert_eq!(log(&p, Auth::LocalRoot, "bob", Log::Ftp).unwrap(), line("bob", "mine"));
+    assert_eq!(log(&p, Auth::LocalRoot, "bob", Log::Ftp).unwrap(), line("bob", "mine") + &line("bob", "too"));
     assert!(log(&p, Auth::LocalRoot, "bob", visits("dora.example")).is_err());
     let ip = "192.0.2.10".parse().unwrap();
     let bob =

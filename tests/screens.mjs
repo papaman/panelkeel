@@ -3830,7 +3830,7 @@ const parts = async (path) => {
   return page.$$eval("#screen h2", (all) => all.map((h) => h.textContent));
 };
 is("PHP without the choice of a version", await parts("php"), ["PHP settings"]);
-is("statistics without traffic", await parts("statistics"), ["Visitors"]);
+is("statistics without traffic", await parts("statistics"), ["Visitors", "Choose what is counted"]);
 is("only the visitors", await parts("logs"), ["Latest visitors"]);
 quiet("a customer without all tools", /403/);
 await page.deleteCookie(...(await page.cookies()));

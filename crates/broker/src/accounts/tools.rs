@@ -80,14 +80,16 @@ fn copy(parts: Vec<Stream>, only: Option<&BTreeSet<String>>, to: &mut impl Write
     Ok(())
 }
 
-/// The FTP server knows a login's folder only as "/proc/NUMBER/fd/0", see `ftp::hold_folder`. That says nothing to a customer.
+/// The FTP server knows a login's folder only as "/proc/NUMBER/fd/0" or as a mount of its own, see `ftp::hold_folder`.
+/// That says nothing to a customer.
 fn from_the_folder(line: &[u8]) -> Vec<u8> {
     let text = String::from_utf8_lossy(line);
-    let short = || {
-        let (before, rest) = text.split_once(" /proc/")?;
-        let (number, rest) = rest.split_once("/fd/0/")?;
-        number.bytes().all(|b| b.is_ascii_digit()).then(|| format!("{before} /{rest}").into_bytes())
+    let inside = |start: &str, end: &str| {
+        let (before, rest) = text.split_once(&format!(" {start}/"))?;
+        let (name, rest) = rest.split_once(end)?;
+        name.bytes().all(|b| b.is_ascii_alphanumeric()).then(|| format!("{before} /{rest}").into_bytes())
     };
+    let short = || inside("/proc", "/fd/0/").or_else(|| inside(crate::ftp::FOLDERS, "/folder/"));
     short().unwrap_or_else(|| line.to_vec())
 }
 

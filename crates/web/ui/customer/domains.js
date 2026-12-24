@@ -63,6 +63,7 @@ const everything = area(async () => {
           actions: (d) => [
             may("redirects") && secure(d) === "trusted" && !redirectOf(d.domain) && button(t("customer.domains.onlyhttps"), () => onlyHttps(d.domain), { about: d.domain }),
             ["sub", "addon"].includes(d.kind) && may("subdomains", "addondomains") && button(t("customer.domains.move"), () => move(d), { about: d.domain }),
+            (d.kind === "main" ? may("updatecontact", "team_manager", "user_manager") : d.kind !== "sub" && may(feature[d.kind])) && button(t("customer.domains.rename"), () => rename(d), { about: d.domain }),
             d.kind !== "main" && may(feature[d.kind]) && button(t("customer.domains.remove"), () => remove(d), { about: d.domain, kind: "danger" }),
           ].filter(Boolean),
         },
@@ -157,6 +158,17 @@ function move(d) {
     fields: [{ name: "docroot", label: t("customer.domains.folder"), kind: "code", required: true, value: folder(d), hint: t("customer.domains.folderrule") }],
     submit: t("customer.domains.move"),
     run: ({ docroot }) => change("SubDomain/changedocroot", { domain: d.servername, docroot }, t("customer.domains.moved", { domain: d.domain, folder: docroot })),
+  });
+}
+
+/** Mail, DNS records and the website follow. Those three rights are only for the owner, who alone may change the main domain. The account is closed to everybody for some seconds. */
+function rename(d) {
+  ask({
+    title: t("customer.domains.renametitle", { domain: d.domain }),
+    text: [t("customer.domains.renametext"), t("customer.domains.renamemail"), d.kind === "main" && t("customer.domains.renamemain")].filter(Boolean),
+    fields: [{ name: "name", label: t("customer.domains.newname"), kind: "code", required: true, most: 253 }],
+    submit: t("customer.domains.rename"),
+    run: ({ name }) => change("Domain/rename_domain", { domain: d.domain, new_domain: name }, t("customer.domains.renamed", { domain: d.domain, name })),
   });
 }
 

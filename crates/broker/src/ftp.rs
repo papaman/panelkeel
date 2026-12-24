@@ -22,7 +22,7 @@ use std::fs::{self, File};
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::os::fd::AsRawFd;
-use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::fs::{DirBuilderExt, MetadataExt};
 use std::os::unix::net::UnixStream;
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -60,9 +60,22 @@ pub struct Stored {
     pub quota_mb: u64,
 }
 
-/// Gives a path that leads to this folder of an account for the next seconds, whatever the customer does in between.
+/// The folder that a session gets.
+pub struct Wanted<'a> {
+    pub home: &'a str,
+    /// The account's.
+    pub uid: u32,
+    pub dir: &'a str,
+    /// What the session works as.
+    pub gid: u32,
+    pub read_only: bool,
+    /// The FTP server's process for this session.
+    pub session: u32,
+}
+
+/// Gives a path that leads to this folder while the server needs it, whatever the customer does in between.
 /// A function without the system, because it runs while others use the panel.
-pub type Holder = fn(home: &str, uid: u32, dir: &str, read_only: bool) -> io::Result<String>;
+pub type Holder = fn(&Wanted) -> io::Result<String>;
 
 pub trait System {
     /// Whether the server runs, and its port.
@@ -139,12 +152,61 @@ fn read_only(folder: &File) -> io::Result<File> {
     entered
 }
 
-fn hold_folder(home: &str, uid: u32, dir: &str, only_read: bool) -> io::Result<String> {
-    let mut folder = crate::web::open_own(home, uid, dir)?;
+/// Where the folders of sessions are, for an FTP server that finds each file by its whole path.
+pub(crate) const FOLDERS: &str = "/run/panelkeel/ftp-folders";
+
+/// $1 the folder, $2 which one it must be, $3 where to, $4 the process of the session, $5 whether it is only for reading.
+/// The mount is made by a name that the customer can exchange, so it is compared with the open folder afterwards.
+const MOUNT: &str = r#"
+end() { umount -l "$3" 2>/dev/null; rmdir "$3" "${3%/*}"; }
+trap 'end "$@"' EXIT
+mount --bind -- "$1" "$3" && [ "$(stat -c %d:%i "$3")" = "$2" ] || exit 1
+[ "$5" = false ] || mount -o remount,bind,ro,nosuid,nodev,noexec,nosymfollow "$3" || exit 1
+echo ready
+exec >/dev/null
+tail --pid="$4" -f /dev/null
+"#;
+
+/// Some systems build the FTP server so that it does not lock a session into its folder with the kernel's means. It then
+/// uses whole paths with the rights of the account, for which the way through another process is closed. So the folder
+/// is mounted where this session finds it, and only among the mounts of the FTP server, with which it goes away.
+fn mount_folder(folder: &File, wanted: &Wanted) -> io::Result<String> {
+    let name = random_text(16, b"abcdefghijklmnopqrstuvwxyz0123456789")?;
+    let place = format!("{FOLDERS}/{name}");
+    fs::DirBuilder::new().mode(0o711).recursive(true).create(FOLDERS)?;
+    // Everyone can read the list of mounts, so the door is closed to all but this account.
+    fs::DirBuilder::new().mode(0o710).create(&place)?;
+    std::os::unix::fs::chown(&place, None, Some(wanted.gid))?;
+    let place = format!("{place}/folder");
+    fs::create_dir(&place)?;
+    let which = folder.metadata()?;
+    let mut holder = Command::new("nsenter")
+        .arg(format!("--mount=/proc/{}/ns/mnt", wanted.session))
+        .args(["--", "sh", "-c", MOUNT, "sh"])
+        .arg(format!("{}/{}", wanted.home, wanted.dir))
+        .arg(format!("{}:{}", which.dev(), which.ino()))
+        .args([&place, &wanted.session.to_string(), &wanted.read_only.to_string()])
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()?;
+    let mut line = [0];
+    let ready = holder.stdout.take().ok_or(io::ErrorKind::BrokenPipe)?.read_exact(&mut line);
+    std::thread::spawn(move || holder.wait());
+    ready.map(|()| place)
+}
+
+fn hold_folder(wanted: &Wanted) -> io::Result<String> {
+    let mut folder = crate::web::open_own(wanted.home, wanted.uid, wanted.dir)?;
     if !folder.metadata()?.is_dir() {
         return Err(io::ErrorKind::NotADirectory.into());
     }
-    if only_read {
+    if panelkeel_places::here().ftp_folders == "mounted" {
+        return mount_folder(&folder, wanted);
+    }
+    if wanted.read_only {
         folder = read_only(&folder)?;
     }
     // The kernel lets the FTP server follow an open file of another process only if that process has no right that
@@ -219,7 +281,7 @@ impl System for FakeSystem {
         Ok(())
     }
     fn holder(&self) -> Holder {
-        |home, _, dir, _| Ok(format!("{home}/{dir}").trim_end_matches('/').into())
+        |wanted| Ok(format!("{}/{}", wanted.home, wanted.dir).trim_end_matches('/').into())
     }
 }
 
@@ -495,7 +557,9 @@ impl<S: system::System> Panel<S> {
     pub fn answer_ftp(&self, stream: &UnixStream) -> io::Result<()> {
         let _request = panelkeel_log::enter(panelkeel_log::Context::new("ftp sign-in"));
         let asked = question(stream)?;
-        let answer = match self.ftp_login(&asked) {
+        // The server's process for this visitor asks by itself.
+        let session = rustix::net::sockopt::socket_peercred(stream)?.pid.as_raw_nonzero().get().unsigned_abs();
+        let answer = match self.ftp_login(&asked, session) {
             Some(g) => {
                 let quota = match g.quota_mb {
                     0 => String::new(),
@@ -513,11 +577,11 @@ impl<S: system::System> Panel<S> {
         (&*stream).write_all(answer.as_bytes())
     }
 
-    fn ftp_login(&self, asked: &Question) -> Option<Grant> {
+    fn ftp_login(&self, asked: &Question, session: u32) -> Option<Grant> {
         let (login, ip) = (&asked.login, asked.from);
         let started = Instant::now();
         if login.split_once('@').is_some_and(|(name, _)| name == VISITORS) {
-            return self.visitor(login, ip);
+            return self.visitor(login, ip, session);
         }
         let (blocked, found) = {
             let mut inner = self.lock();
@@ -539,7 +603,7 @@ impl<S: system::System> Panel<S> {
         };
         guard::succeeded(&mut self.lock(), Guarded::Ftp, login, ip);
         let (worker, who) = found.ready.as_ref()?;
-        match self.enter(worker, who, &found.dir, false) {
+        match self.enter(worker, who, &found.dir, false, session) {
             Ok(dir) => {
                 panelkeel_log::info!("FTP sign-in of {login} from {ip}");
                 Some(Grant { uid: who.uid, gid: who.gid, dir, quota_mb: found.quota_mb })
@@ -549,7 +613,7 @@ impl<S: system::System> Panel<S> {
     }
 
     /// Whoever has no password. There is nothing to guess, so nobody waits.
-    fn visitor(&self, login: &str, ip: IpAddr) -> Option<Grant> {
+    fn visitor(&self, login: &str, ip: IpAddr, session: u32) -> Option<Grant> {
         let (worker, who) = {
             let inner = self.lock();
             let user = visited(&inner.store.state, login).filter(|a| {
@@ -561,7 +625,7 @@ impl<S: system::System> Panel<S> {
             // Not for suspended accounts.
             crate::files::who(&inner, user).ok()?
         };
-        match self.enter(&worker, &who, PUBLIC, true) {
+        match self.enter(&worker, &who, PUBLIC, true, session) {
             Ok(dir) => {
                 panelkeel_log::info!("FTP visitor of {} from {ip}", who.user);
                 Some(Grant { uid: VISITOR, gid: VISITOR, dir, quota_mb: 0 })
@@ -575,13 +639,22 @@ impl<S: system::System> Panel<S> {
 
     /// Makes the folder again if the customer deleted it, and gives the way to it. The server goes there as root, past
     /// the closed doors of other homes, so the customer must not be able to exchange the folder in between.
-    fn enter(&self, worker: &Arc<dyn Worker>, who: &Who, dir: &str, read_only: bool) -> Result<String, String> {
+    fn enter(
+        &self,
+        worker: &Arc<dyn Worker>,
+        who: &Who,
+        dir: &str,
+        read_only: bool,
+        session: u32,
+    ) -> Result<String, String> {
         let found = worker.run(who, Work::Prepare { dir: dir.into(), count: false });
         let found = found.map_err(|e| e.to_string())??;
         let FilesReply::Path(path) = found else { return Err("its folder could not be checked".into()) };
         let inside = path.strip_prefix(&who.home).ok_or("its folder is outside of the home directory")?;
         let hold = self.lock().system.holder();
-        hold(&who.home, who.uid, inside.trim_start_matches('/'), read_only)
+        let gid = if read_only { VISITOR } else { who.gid };
+        let dir = inside.trim_start_matches('/');
+        hold(&Wanted { home: &who.home, uid: who.uid, dir, gid, read_only, session })
             .map_err(|e| format!("its folder could not be opened: {e}"))
     }
 }

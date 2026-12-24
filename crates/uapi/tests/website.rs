@@ -240,6 +240,11 @@ fn traffic_and_logs_match_the_documentation() {
     let last = c.uapi_good("alice", "PanelKeel/last_visitors", &[("domain", "alice.example")]);
     assert_eq!(last.as_array().unwrap().len(), 5);
     assert_eq!((&last[4]["path"], &last[4]["bytes"]), (&json!(r#"/<script>" 200 9999999 ""#), &json!(1000)));
+    let one = |on: u8| json!([{ "website": "alice.example", "counted": on }]);
+    assert_eq!(c.uapi_good("alice", "PanelKeel/list_visit_counting", &[]), one(1));
+    c.uapi_good("alice", "PanelKeel/set_visit_counting", &[("domain", "alice.example"), ("counted", "0")]);
+    assert_eq!(c.uapi_good("alice", "PanelKeel/list_visit_counting", &[]), one(0));
+    c.uapi_bad("alice", "PanelKeel/set_visit_counting", &[("domain", "bob.example"), ("counted", "0")]);
     let summary = c.uapi_good("alice", "PanelKeel/get_traffic_summary", &[]);
     assert_eq!((&summary["used"], &summary["stopped"]), (&json!(5000), &json!(0)));
 }

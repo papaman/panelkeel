@@ -10,7 +10,17 @@ use panelkeel_proto::{Op as AnyOp, Reply as AnyReply, Secret};
 use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 
+const ONLY_MAIL: &str = "This server sends its messages by mail only, so it keeps no access token of another service.";
+pub const PUSH: &[(&str, Handler)] = &[("send_test_message", |c| {
+    c.params.required("access_token")?;
+    Err(ONLY_MAIL.into())
+})];
 pub const CONTACT_INFORMATION: &[(&str, Handler)] = &[
+    ("get_pushbullet_access_token", |_| Ok(json!(""))),
+    ("set_pushbullet_access_token", |c| {
+        c.params.required("pushbullet_access_token")?;
+        Err(ONLY_MAIL.into())
+    }),
     ("get_notification_preferences", list_notices),
     ("set_email_addresses", |c| {
         let new = texts(c, "address")?;

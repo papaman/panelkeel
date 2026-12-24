@@ -13,7 +13,8 @@
 
 ## What does not
 
-- **Not built:** `Pushbullet`, `CSVImport`, `Chrome/get_dom`, `Integration/fetch_url`, `Parser/firstfile_relative_uri`, `Branding/include` and `get_information_for_applications`, `StatsManager/save_configuration`, `Domain/convert_temporary_to_registered`, `Domain/rename_domain`. Protection against shared passwords, a terminal in the browser, an editor for the statistics, and tracing DNS are missing too.
+- **Nothing behind it, and the answer says so:** `Pushbullet`, `set_pushbullet_access_token` (messages go by mail only; the token that is read is empty), `CSVImport/doimport` (the documented upload is out of use; the screen “Import addresses” reads tables), `Parser/firstfile_relative_uri`, `Branding/include` and `get_information_for_applications` (the screens have no template files), `Domain/convert_temporary_to_registered` (there are no temporary domains).
+- `Chrome/get_dom` gives a plain page with the title, without menu and style. Security questions at sign-in are not built: two-factor sign-in does that better.
 - English is the only language, so `Locale` knows one, and there is no screen for translations.
 - Nothing warns about certificates that run out. The certificates part can use `Inner::notify` for it.
 - Without a mail server no message leaves; the functions say so in a warning. Where the disk limit is not enforced, the message about it is not offered.

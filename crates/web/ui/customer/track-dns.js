@@ -30,6 +30,8 @@ show(
       fields: [{ name: "domain", label: t("customer.track-dns.domain"), kind: "code", required: true, most: 253 }],
       submit: t("customer.track-dns.find"),
       run: async ({ domain }) => {
+        lines = null;
+        await found.reload();
         lines = await uapi("DNS/lookup", { domain });
         await found.reload();
       },

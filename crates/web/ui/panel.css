@@ -508,6 +508,21 @@ main > .about + .note {
   color: inherit;
   font-weight: 600;
 }
+.steps {
+  display: grid;
+  gap: 0.75rem 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.steps li {
+  display: flex;
+  gap: 0.75rem;
+}
+.steps a {
+  font-weight: 600;
+}
 /* What is used and what is left. The space is kept while the numbers load. */
 .home #screen {
   min-height: 9.5rem;

@@ -37,7 +37,7 @@ panel_start
 . "$here/ftp-service.sh"
 ftp_start
 export PASSWORD=Correct-Horse-7
-for u in $users; do good "account $u" whm createacct username=$u domain=$u.example password=$PASSWORD hasshell=1; done
+for u in $users; do good "account $u" whm createacct username=$u domain=$u.example password=$PASSWORD hasshell=1 maxpark=1; done
 as csone bash -c 'cd; git init -q -b main code; cd code; mkdir deep; git config user.name One; git config user.email one@example.com
 echo "<img src=x onerror=window.pwned=1>" >deep/page.html; git add .; git commit -qm "First change"; echo two >>deep/page.html; git commit -qam "Second change"'
 good "a repository" uapi csone VersionControl/create name=Code type=git repository_root=/home/csone/code

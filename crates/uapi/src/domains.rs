@@ -258,6 +258,20 @@ pub(crate) fn delete_addon_domain(c: &Ctx) -> Handled {
     Ok(Value::Null)
 }
 
+/// `docroot` would move the website too, by default to a folder with the new name. Here the files stay where they are.
+pub(crate) fn rename_domain(c: &Ctx) -> Handled {
+    let (domain, new) = (c.params.required("domain")?, c.params.required("new_domain")?);
+    if c.params.text("docroot").is_some() {
+        return Err("The website keeps its folder when its domain gets another name, so “docroot” cannot be given. \
+                    SubDomain/changedocroot changes the folder."
+            .into());
+    }
+    let op = Op::Rename { account: c.user.into(), domain: domain.into(), new: new.into() };
+    let done = change(c, op)?;
+    c.notes.borrow_mut().push(format!("The files stay in {}.", done.docroot));
+    Ok(json!({ "message": format!("The domain {domain} is {} now.", done.domain) }))
+}
+
 fn list_addon_domains(c: &Ctx) -> Handled {
     Ok(rows(c, Kind::Addon)?.into())
 }

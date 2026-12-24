@@ -52,6 +52,8 @@ pub struct State {
     /// Accounts whose traffic does not count until this day is over.
     forgiven: BTreeMap<String, String>,
     archives: BTreeMap<String, Archive>,
+    /// Websites whose visits the customer does not want counted, by account.
+    uncounted: BTreeMap<String, BTreeSet<String>>,
     /// Folders that notice a password that many people use, by account and place in the home.
     leech: BTreeMap<String, BTreeMap<String, leech::Watched>>,
 }
@@ -491,10 +493,13 @@ impl Counts {
         self.traffic.month(month).map(|(_, bytes)| bytes).sum()
     }
 
-    fn add(&mut self, site: &str, text: &[u8], watched: &[leech::Place]) {
+    fn add(&mut self, site: &str, text: &[u8], watched: &[leech::Place], visits: bool) {
         for line in String::from_utf8_lossy(text).lines() {
             if let Some((visitor, day, name)) = parse_signed_in(line) {
-                self.add_visit(site, &visitor, day);
+                self.add_traffic(site, &visitor, day);
+                if visits {
+                    self.add_visit(site, &visitor, day);
+                }
                 if let Some(name) = name {
                     self.sign_ins.add(watched, name, &visitor);
                 }
@@ -502,11 +507,13 @@ impl Counts {
         }
     }
 
+    fn add_traffic(&mut self, site: &str, v: &Visitor, date: NaiveDate) {
+        *self.traffic.hours.entry(site.into()).or_default().entry(v.at - v.at.rem_euclid(3600)).or_default() += v.bytes;
+        *self.traffic.days.entry(site.into()).or_default().entry(date.to_string()).or_default() += v.bytes;
+    }
+
     fn add_visit(&mut self, site: &str, v: &Visitor, date: NaiveDate) {
         let (day, month) = (date.to_string(), format!("{:04}-{:02}", date.year(), date.month()));
-        *self.traffic.hours.entry(site.into()).or_default().entry(v.at - v.at.rem_euclid(3600)).or_default() += v.bytes;
-        *self.traffic.days.entry(site.into()).or_default().entry(day.clone()).or_default() += v.bytes;
-
         let robot = robot(&v.agent);
         let path = v.path.split(['?', '#']).next().unwrap_or_default();
         let shown = matches!(v.code, 200..=299 | 304) && matches!(v.method.as_str(), "GET" | "POST");
@@ -634,11 +641,12 @@ impl<S: system::System> Panel<S> {
 
     fn count_account(&self, user: &str) -> io::Result<()> {
         let names = |p: &Inner<S>| -> Vec<String> { domains::websites(p, user).into_iter().map(|w| w.name).collect() };
-        let (account, mut counts, websites, watched) = {
+        let (account, mut counts, websites, watched, uncounted) = {
             let p = self.lock();
             // Removed in the meantime.
             let Ok(a) = p.account(user) else { return Ok(()) };
-            (a.clone(), Counts::load(&p, user)?, names(&p), leech::places(&p, user))
+            let uncounted = p.store.state.stats.uncounted.get(user).cloned().unwrap_or_default();
+            (a.clone(), Counts::load(&p, user)?, names(&p), leech::places(&p, user), uncounted)
         };
         // Others can use the panel while this reads long logs.
         for site in &websites {
@@ -649,7 +657,7 @@ impl<S: system::System> Panel<S> {
                 loop {
                     let (lines, next) = self.lock().system.new_lines(&log, at)?;
                     let end = lines.is_empty();
-                    counts.add(site, &lines, watched);
+                    counts.add(site, &lines, watched, !uncounted.contains(site));
                     at = next;
                     if end {
                         break;
@@ -912,11 +920,17 @@ pub(crate) fn websites_gone<S: system::System>(p: &mut Inner<S>, user: &str, gon
     if gone.is_empty() {
         return;
     }
-    let forget = |p: &Inner<S>| -> io::Result<()> {
+    let forget = |p: &mut Inner<S>| -> io::Result<()> {
         let mut counts = Counts::load(p, user)?;
         let left: Vec<String> = domains::websites(p, user).into_iter().map(|w| w.name).collect();
         counts.tidy(&left);
-        counts.save(p, user)
+        counts.save(p, user)?;
+        // A website of the same name that is made later is counted again.
+        p.store.update(|s| {
+            if let Some(u) = s.stats.uncounted.get_mut(user) {
+                u.retain(|n| left.contains(n));
+            }
+        })
     };
     if let Err(e) = forget(p) {
         panelkeel_log::error!("the visits of removed websites of {user} are left over: {e}");
@@ -928,6 +942,7 @@ pub(crate) fn account_removed<S: system::System>(p: &mut Inner<S>, user: &str) -
     p.store.update(|s| {
         s.stats.over_limit.remove(user);
         s.stats.archives.remove(user);
+        s.stats.uncounted.remove(user);
         s.stats.forgiven.remove(user);
         s.stats.leech.remove(user);
     })
@@ -1032,6 +1047,24 @@ pub(crate) fn run<S: system::System>(p: &mut Inner<S>, caller: &Caller, op: Op) 
             let site = website(p, &account, &domain)?.name;
             let visits = read(p, &account)?.visits.remove(&site).unwrap_or_default();
             Ok(Reply::Visits { site, visits, today: today() })
+        }
+        Op::Counting { account } => {
+            own(p, &account)?;
+            let off = p.store.state.stats.uncounted.get(&account);
+            let on = |name: &String| !off.is_some_and(|o| o.contains(name));
+            Ok(Reply::Counting(
+                domains::websites(p, &account).into_iter().map(|w| (w.name.clone(), on(&w.name))).collect(),
+            ))
+        }
+        Op::SetCounting { account, domain, on } => {
+            own(p, &account)?;
+            let site = website(p, &account, &domain)?.name;
+            let changed = p.store.update(|s| {
+                let off = s.stats.uncounted.entry(account).or_default();
+                if on { off.remove(&site) } else { off.insert(site) }
+            });
+            changed.map_err(internal("save the change"))?;
+            Ok(Reply::Done)
         }
         Op::Visitors { account, domain, most } => {
             own(p, &account)?;

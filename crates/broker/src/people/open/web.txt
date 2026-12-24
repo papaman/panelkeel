@@ -72,8 +72,10 @@ Ssl(Hosts
 Ssl(KeyType
 Stats(ArchiveSettings
 Stats(Archives
+Stats(Counting
 Stats(DeleteArchive
 Stats(SetArchive
+Stats(SetCounting
 Stats(Traffic
 Stats(Visitors
 Stats(Visits

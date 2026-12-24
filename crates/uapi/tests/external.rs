@@ -3,6 +3,33 @@
 use panelkeel_testing::Client;
 
 #[test]
+fn only_the_owner_in_a_browser_gets_the_address_of_another_program() {
+    let mut c = Client::new();
+    c.good(
+        "createacct",
+        &[("username", "alice"), ("domain", "alice.example"), ("password", "a-long-pass"), ("reseller", "1")],
+    );
+    let link = [
+        ("user", "alice"),
+        ("app", "billing"),
+        ("implements", "billing"),
+        ("label", "Billing"),
+        ("subscriber_unique_id", "7"),
+        ("token", "hidden-token"),
+        ("url", "https://billing.example/"),
+    ];
+    c.good("create_integration_link", &link);
+    let ask = [("app", "billing")];
+    let why = c.uapi_bad("alice", "Integration/fetch_url", &ask);
+    assert!(why.contains("browser"), "{why}");
+    c.sign_in("alice", "a-long-pass");
+    let found = c.uapi_good("alice", "Integration/fetch_url", &ask);
+    assert_eq!(found["url"], "https://billing.example/");
+    assert!(!found.to_string().contains("hidden"));
+    c.uapi_bad("alice", "Integration/fetch_url", &[("app", "other")]);
+}
+
+#[test]
 fn customers_see_and_remove_their_links() {
     let mut c = Client::new();
     // Documented as a number. Identifiers of providers can have letters.

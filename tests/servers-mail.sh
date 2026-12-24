@@ -69,7 +69,7 @@ is "who uses how much" "$(as one mia 'uapi --output=json Email list_pops_with_di
 
 echo "== Webmail"
 page=$(on one 'jar=$(mktemp); c() { '"$X"' -b $jar -c $jar "$@"; }
-    to=$(c -D - -o /dev/null --data-urlencode user=info@mia.example --data-urlencode "pass=$1" https://127.0.0.1:2096/login/ | tr -d "\r" | sed -n "s/^location: //p")
+    to=$(c -D - -o /dev/null --data-urlencode user=info@mia.example --data-urlencode "pass=$1" https://127.0.0.1:2096/login/ | tr -d "\r" | sed -n "s/^location: \\(.*\\)home$/\\1/p")
     c -L "https://127.0.0.1:2096$to"; echo; c -H "X-Roundcube-Request: x" "https://127.0.0.1:2096${to}?_task=mail&_action=list&_mbox=INBOX&_remote=1"; rm $jar' another-long-one-2)
 has "opens the mailbox" "$page" "info@mia.example"
 has "with its messages" "$page" "third"

@@ -40,7 +40,7 @@ finish() {
     # Only what this script started.
     for pid in "$broker" "${pids[@]}" "${started[@]}"; do [ -z "$pid" ] || { kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; } || true; done
     [ -z "$pg" ] || postgres "$programs/pg_ctl" -D "$dir/pg" -m immediate stop >/dev/null || true
-    mail_stop; stop_gate
+    mail_stop; stop_gate; stop_watch
     for u in $users; do
         rm -rf /etc/php/*/fpm/pool.d/panelkeel-$u.conf /etc/apache2/panelkeel-sites/$u.conf /var/lib/panelkeel/ssl/accounts/$u
         ! getent passwd $u >/dev/null || { crontab -u $u -r 2>/dev/null || true; userdel -r $u 2>/dev/null || true; }
@@ -51,6 +51,8 @@ finish() {
 }
 # shellcheck source=tests/gate.sh
 . tests/gate.sh
+# shellcheck source=tests/watch.sh
+. tests/watch.sh
 trap finish EXIT
 apache2ctl graceful 9>&- 2>/dev/null; sleep 1
 
@@ -291,6 +293,30 @@ good "a suspended account" whm suspendacct user=rennew
 good "gets new names" rename rennew renold
 has "and stays suspended" "$(whm accountsummary user=renold)" '"suspended": 1'
 good "until it is allowed again" whm unsuspendacct user=renold
+is "all of it works" "$(settled renold renold.example renold)" "$(wanted renold renold.example)"
+
+echo "== the customer gives one domain another name"
+# curl gets a password sign-in of the customer, so this is not root's command.
+customer() { local u=$1 p=$2 f=$3; shift 3; web_as "$u:$p" "20834/execute/$f" "$@" | python3 -I -c 'import json,sys; a=json.load(sys.stdin); print(a["data"], a["messages"], a["errors"]); sys.exit(1-a["status"])'; }
+web_as() { local l=$1 a=$2; shift 2; curl -sk --noproxy '*' --max-time 60 -u "$l" "$@" "https://127.0.0.1:$a"; }
+rename_one() { customer "$1" "$P" Domain/rename_domain -d "domain=$2" -d "new_domain=$3"; }
+zone_set 'z["away"]["renother2.example"] = "192.0.2.9"'
+refused "a domain that leads elsewhere" "_panelkeel-verify" rename_one renold renmore.example renother2.example
+refused "somebody else's domain" "" rename_one renold renother.example stolen.example
+refused "a name below somebody else's" "" rename_one renold renmore.example x.renother.example
+refused "a subdomain" "Only the main" rename_one renold shop.renold.example shop.example
+echo kept | as renold tee /home/renold/more/kept.html >/dev/null
+good "an addon domain" rename_one renold renmore.example renless.example
+is "its website" "$(for _ in $(seq 30); do [ "$(site renless.example /)" = more ] && break; sleep 0.2; done; site renless.example /kept.html)" kept
+is "its mailbox, with the mail" "$(inbox box@renless.example $Q 2>&1 | cut -c1-60)" ""
+is "its zone" "$(ask renless.example A) $(ask renmore.example A)" "127.0.0.1 "
+bad "the old mailbox" inbox box@renmore.example $Q
+hasnt "nothing serves the old name" "$(cat /etc/apache2/panelkeel-sites/renold.conf /etc/userdomains; ls /etc/valiases /var/named)" renmore.example
+good "and back" rename_one renold renless.example renmore.example
+is "all of it works" "$(settled renold renold.example renold)" "$(wanted renold renold.example)"
+good "the customer renames the main domain" rename_one renold renold.example rennew.example
+is "all of it works" "$(settled renold rennew.example renold)" "$(wanted renold rennew.example)"
+good "and back" rename_one renold rennew.example renold.example
 is "all of it works" "$(settled renold renold.example renold)" "$(wanted renold renold.example)"
 
 echo "== the broker is killed in the middle"

@@ -57,6 +57,12 @@ pub enum Op {
         /// The website that the alias must be on. For an addon domain it goes too, unless it has other aliases.
         subdomain: Option<String>,
     },
+    /// Gives the main domain, an addon domain or an alias another name, with everything that belongs to it.
+    Rename {
+        account: String,
+        domain: String,
+        new: String,
+    },
     SetDocroot {
         account: String,
         domain: String,

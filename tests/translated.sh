@@ -17,8 +17,8 @@ def read(name):
     lines = pathlib.Path(sys.argv[1], name + ".conf").read_text().splitlines()
     return dict(l.split("=", 1) for l in lines if l and l[0] != "#")
 old, new = read("debian"), read("redhat")
-# These two are the names of commands too, so only `systemctl` gets the new ones.
-words = {old[k]: new[k] for k in old if old[k] != new[k] and k not in ("SSH_SERVICE", "SPAMD_SERVICE")}
+# The first two are the names of commands too, so only `systemctl` gets the new ones. The third is no name.
+words = {old[k]: new[k] for k in old if old[k] != new[k] and k not in ("SSH_SERVICE", "SPAMD_SERVICE", "FTP_FOLDERS")}
 words.update({
     "/etc/apache2/mods-available/security2.conf": "/etc/httpd/conf.d/mod_security.conf",
     "/etc/php/*/fpm/pool.d": "/etc/php-fpm.d", "/etc/php/*/fpm/conf.d": "/etc/php.d",

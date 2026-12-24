@@ -15,7 +15,35 @@ pub const BRANDING: &[(&str, Handler)] = &[
     ("get_application_information", application),
     ("get_applications", applications),
     ("get_available_applications", groups),
+    ("get_information_for_applications", |c| {
+        c.params.required("docroot")?;
+        Err("The screens have no folder with a file about their applications. Branding/get_applications lists them."
+            .into())
+    }),
+    ("include", |c| {
+        let file = c.params.required("file")?;
+        // A provider's look is a name, a logo and colours, not files with HTML.
+        Err(format!("There is no branding file “{}”. The screens have no template files.", file.escape_debug()).into())
+    }),
 ];
+pub const CHROME: &[(&str, Handler)] = &[("get_dom", frame)];
+pub const CSV_IMPORT: &[(&str, Handler)] = &[("doimport", |c| {
+    let (id, kind) = (c.params.required("id")?, c.params.required("type")?);
+    own_domain(c, c.params.required("domain")?)?;
+    if !["email", "fwd"].contains(&kind) {
+        return Err("“type” must be email or fwd.".into());
+    }
+    // The only documented way to upload one is a function that is out of use and gives nothing back.
+    Err(format!(
+        "No table was uploaded as “{}”. The screen “Import addresses” reads tables, and Email/add_pop and \
+         Email/add_forwarder make single addresses.",
+        id.escape_debug()
+    )
+    .into())
+})];
+pub const PARSER: &[(&str, Handler)] = &[("firstfile_relative_uri", |_| {
+    Err("The screens do not come from files in a folder, so there is no first file.".into())
+})];
 /// Where Exim listens, as `deploy/mail` sets it up.
 pub const CHKSERVD: &[(&str, Handler)] =
     &[("get_exim_ports", |c| ports(c, &[25, 465, 587])), ("get_exim_ports_ssl", |c| ports(c, &[465]))];
@@ -26,6 +54,13 @@ pub const DOMAIN: &[(&str, Handler)] = &[
         Ok(json!(0))
     }),
     ("temporary_domain_is_disabled", |_| Ok(json!({ "is_disabled": 1 }))),
+    ("convert_temporary_to_registered", |c| {
+        c.params.required("registered")?;
+        let domain = c.params.required("domain")?;
+        own_domain(c, domain)?;
+        Err(format!("“{domain}” is not a temporary domain. This server has none: use Domain/rename_domain.").into())
+    }),
+    ("rename_domain", crate::domains::rename_domain),
 ];
 pub const EA4: &[(&str, Handler)] = &[
     // Undocumented what makes a version recommended. It is the one that the administrator gives new websites.
@@ -48,12 +83,74 @@ pub const SESSION_INFORMATION: Handler = |c| match c.params.text("name").unwrap_
     _ => Err("“name” can only be host.".into()),
 };
 pub const STATS_BAR: &[(&str, Handler)] = &[("get_stats", stats)];
-pub const STATS_MANAGER: &[(&str, Handler)] = &[("get_configuration", |c| {
-    // None of the documented programs count here. The panel counts itself, for every website.
-    let row = |(_, d, _): (Kind, &str, &_)| json!({ "domain": d, "analyzers": [] });
-    Ok(crate::domains::account(c)?.domains().into_iter().map(row).collect())
-})];
+pub const STATS_MANAGER: &[(&str, Handler)] = &[
+    ("get_configuration", |c| {
+        // None of the documented programs count here. The panel counts itself.
+        let row = |(_, d, _): (Kind, &str, &_)| json!({ "domain": d, "analyzers": [] });
+        Ok(crate::domains::account(c)?.domains().into_iter().map(row).collect())
+    }),
+    ("save_configuration", save_programs),
+];
 pub const WEB_VHOSTS: &[(&str, Handler)] = &[("list_domains", vhosts), ("list_ssl_capable_domains", ssl_capable)];
+
+/// The documented programs that count visitors. None of them is there.
+const COUNTING_PROGRAMS: &[&str] = &["analog", "awstats", "goaccess", "webalizer"];
+
+/// One line of `changes`. Undocumented how it looks: this is the shape of the answer.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Change {
+    domain: String,
+    analyzers: Vec<Analyzer>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Analyzer {
+    name: String,
+    enabled: Value,
+}
+
+/// Can only leave the programs off, because none of them is there.
+fn save_programs(c: &Ctx) -> Handled {
+    let changes: Vec<Change> = match c.params.text("changes") {
+        Some(text) => serde_json::from_str(text).map_err(|_| {
+            "“changes” must be a JSON list of objects, each with a “domain” and “analyzers”, a list of objects with “name” and “enabled”."
+        })?,
+        None => vec![],
+    };
+    let account = crate::domains::account(c)?;
+    let own = account.domains();
+    let mut out = vec![];
+    for change in changes {
+        if !own.iter().any(|(_, d, _)| *d == change.domain) {
+            return Err(format!("The account has no domain “{}”.", change.domain).into());
+        }
+        let mut analyzers = vec![];
+        for a in change.analyzers {
+            if !COUNTING_PROGRAMS.contains(&a.name.as_str()) {
+                return Err(format!("“{}” is not the name of a program for statistics.", a.name).into());
+            }
+            match &a.enabled {
+                Value::Number(n) if n.as_u64() == Some(0) => {}
+                Value::Bool(false) => {}
+                Value::String(s) if s == "0" => {}
+                Value::Number(_) | Value::Bool(true) | Value::String(_) => {
+                    return Err(format!(
+                        "“{}” is not on this server, so it cannot count visitors. The panel counts them itself.",
+                        a.name
+                    )
+                    .into());
+                }
+                _ => return Err("“enabled” must be 1 or 0.".into()),
+            }
+            // The documentation says both that 1 means "locked" and the opposite. We follow the name of the field.
+            analyzers.push(json!({ "name": a.name, "enabled": 0, "available": 0, "locked": 1 }));
+        }
+        out.push(json!({ "domain": change.domain, "analyzers": analyzers }));
+    }
+    Ok(out.into())
+}
 
 // ---- several functions in one call ----
 
@@ -208,6 +305,29 @@ fn no_reports(c: &Ctx) -> Handled {
 }
 
 // ---- domains ----
+
+/// A page around somebody's own content. Plain, because the look of our screens belongs to files whose names change
+/// with each version, and because the menu would need the visitor's session.
+fn frame(c: &Ctx) -> Handled {
+    let title = c.params.required("page_title")?;
+    let mut safe = String::new();
+    for letter in title.chars().filter(|l| !l.is_control()) {
+        match letter {
+            '&' => safe.push_str("&amp;"),
+            '<' => safe.push_str("&lt;"),
+            '>' => safe.push_str("&gt;"),
+            '"' => safe.push_str("&quot;"),
+            other => safe.push(other),
+        }
+    }
+    let header = format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
+         <meta name=\"viewport\" content=\"width=device-width\">\n<title>{safe}</title>\n</head>\n\
+         <body>\n<main>\n<h1>{safe}</h1>\n"
+    );
+    c.warn("The frame is a plain page with the title. It has no menu and no style.");
+    Ok(json!({ "header": header, "footer": "</main>\n</body>\n</html>\n" }))
+}
 
 fn own_domain(c: &Ctx, domain: &str) -> Result<(), Stop> {
     let wanted = domain.to_ascii_lowercase();

@@ -255,6 +255,10 @@ fn rename(user: Option<&str>, domain: Option<&str>) -> AnyOp {
     AnyOp::Accounts(Op::Rename { account: "bob".into(), user, domain, databases: true })
 }
 
+fn rename_addon(new: &str) -> AnyOp {
+    AnyOp::Domains(doms::Op::Rename { account: "bob".into(), domain: "addon.example".into(), new: new.into() })
+}
+
 /// State and system, without what is new each time.
 fn picture(p: &Test) -> Value {
     let p = p.lock();
@@ -381,18 +385,59 @@ fn nothing_keeps_the_old_names() {
     assert!(after["statistics"][1].as_str().unwrap().contains("addon.new.example-ssl_log"));
 }
 
-/// Runs the change with the power going off, or a step failing, at each step.
-fn at_every_step(domain: Option<&str>, user: Option<&str>, prepare: impl Fn(&FakeSystem, u32), cut: bool) {
+#[test]
+fn one_domain_gets_another_name() {
     let (p, _dir) = panel();
     let before = picture(&p);
-    root(&p, rename(user, domain)).unwrap();
+    let AnyReply::Domains(doms::Reply::Changed(done)) = root(&p, rename_addon("www.other.example")).unwrap() else {
+        panic!()
+    };
+    assert_eq!((done.domain.as_str(), done.kind), ("other.example", doms::Kind::Addon));
+    let after = picture(&p);
+    let state = &after["state"];
+    let domains = &state["domains"]["accounts"]["bob"];
+    assert_eq!(domains["aliases"]["other.example"]["on"], "addon.bob.example");
+    assert!(state["mail"]["accounts"]["bob"]["boxes"]["x@other.example"].is_object());
+    assert!(state["dns"]["zones"]["other.example"].is_object() && state["dns"]["zones"]["bob.example"].is_object());
+    assert_eq!(state["accounts"]["bob"]["domain"], "bob.example");
+    // Folders keep their names.
+    let left = after.to_string().replace("public_html/shop.addon.example", "");
+    assert!(!left.contains("addon.example"), "{after:#}");
+    // The way back gives the same as before, only that the logs of these days belong to the new name.
+    let back = doms::Op::Rename { account: "bob".into(), domain: "other.example".into(), new: "addon.example".into() };
+    root(&p, AnyOp::Domains(back)).unwrap();
+    let mut now = picture(&p);
+    let since = "/state/mail/domains_since";
+    *now.pointer_mut(since).unwrap() = before.pointer(since).unwrap().clone();
+    now["state"]["webdisk"] = before["state"]["webdisk"].clone();
+    similar(&now, &before, "");
+
+    let refused = |new: &str, text: &str| match root(&p, rename_addon(new)) {
+        Err(Failure::Rejected(why)) => assert!(why.contains(text), "{why}"),
+        other => panic!("{other:?}"),
+    };
+    refused("addon.example", "exists already");
+    refused("dora.example", "exists already");
+    refused("x.dora.example", "another account");
+    refused("co.uk", "public suffix");
+    let sub = doms::Op::Rename { account: "bob".into(), domain: "addon.bob.example".into(), new: "z.example".into() };
+    assert!(matches!(root(&p, AnyOp::Domains(sub)), Err(Failure::Rejected(why)) if why.starts_with("Only the main")));
+    let foreign = doms::Op::Rename { account: "bob".into(), domain: "dora.example".into(), new: "z.example".into() };
+    assert!(root(&p, AnyOp::Domains(foreign)).is_err());
+}
+
+/// Runs the change with the power going off, or a step failing, at each step.
+fn at_every_step(change: impl Fn() -> AnyOp, prepare: impl Fn(&FakeSystem, u32), cut: bool) {
+    let (p, _dir) = panel();
+    let before = picture(&p);
+    root(&p, change()).unwrap();
     let after = picture(&p);
     let mut seen = (0, 0);
     for n in 0.. {
         assert!(n < 60, "the change does not end");
         let (p, _dir) = panel();
         prepare(&p.lock().system, n);
-        let answer = catch_unwind(AssertUnwindSafe(|| root(&p, rename(user, domain))));
+        let answer = catch_unwind(AssertUnwindSafe(|| root(&p, change())));
         let missed = {
             let p = p.lock();
             let fake = &p.system.accounts.renaming;
@@ -435,15 +480,17 @@ fn similar(a: &Value, b: &Value, at: &str) {
 #[test]
 fn a_cut_leaves_the_old_names_or_the_new_ones() {
     let cut = |s: &FakeSystem, n| s.accounts.renaming.stop_in.set(Some(n));
-    at_every_step(Some("new.example"), Some("robert"), cut, true);
-    at_every_step(Some("new.example"), None, cut, true);
+    at_every_step(|| rename(Some("robert"), Some("new.example")), cut, true);
+    at_every_step(|| rename(None, Some("new.example")), cut, true);
+    at_every_step(|| rename_addon("other.example"), cut, true);
 }
 
 #[test]
 fn a_failure_is_undone() {
     let fail = |s: &FakeSystem, n| s.accounts.renaming.fail_in.set(Some(n));
-    at_every_step(Some("new.example"), Some("robert"), fail, false);
-    at_every_step(None, Some("robert"), fail, false);
+    at_every_step(|| rename(Some("robert"), Some("new.example")), fail, false);
+    at_every_step(|| rename(Some("robert"), None), fail, false);
+    at_every_step(|| rename_addon("other.example"), fail, false);
 }
 
 #[test]

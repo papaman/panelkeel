@@ -34,6 +34,7 @@ People sign in with an account that they have elsewhere (OpenID Connect). A bill
 
 - **API 1:** `create_integration_link`, `create_integration_group`, `get_…`, `list_…` and `remove_…` of both, `update_integration_link_token`. The link is in the menu of that one customer.
 - **Opening it** asks the program at `autologin_token_url` with the documented form (`app`, `token`, `user`, `subscriber_unique_id`, `context`) and sends the browser to the address in its answer. `retry` in the answer makes the browser wait, at most 60 seconds and 3 tries. If the program does not answer, the browser goes to `url` if the link has one.
+- **UAPI `Integration/fetch_url`** gives the address that the link would open, under the same rules. `redirect_url` and `url` are the same (undocumented how they differ).
 - **`…_connected_application`** keeps a name and a JSON object for each administrator or reseller. Nobody sees those of another.
 
 ### Rules

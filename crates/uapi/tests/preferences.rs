@@ -264,6 +264,33 @@ fn facts() {
     c.uapi_good(A, "Chkservd/get_exim_ports_ssl", &[]);
     assert_eq!(c.uapi_good(A, "Domain/is_temporary_domain", &[("domain", "alice.example")]), json!(0));
     c.uapi_bad(A, "Domain/is_temporary_domain", &[("domain", "bob.example")]);
+    c.uapi_bad(
+        A,
+        "Domain/convert_temporary_to_registered",
+        &[("domain", "alice.example"), ("registered", "x.example")],
+    );
+    // Nothing is behind these, and they say so.
+    for (name, params) in [
+        ("Branding/include", &[("file", "header.tt")][..]),
+        ("Branding/get_information_for_applications", &[("docroot", "/x")]),
+        ("CSVImport/doimport", &[("domain", "alice.example"), ("id", "x"), ("type", "email")]),
+        ("ContactInformation/set_pushbullet_access_token", &[("pushbullet_access_token", "x")]),
+        ("Parser/firstfile_relative_uri", &[]),
+        ("Pushbullet/send_test_message", &[("access_token", "x-secret")]),
+    ] {
+        let why = c.uapi_bad(A, name, params);
+        assert!(!why.contains("x-secret"), "{why}");
+    }
+    assert_eq!(c.uapi_good(A, "ContactInformation/get_pushbullet_access_token", &[]), "");
+    let frame = c.uapi_good(A, "Chrome/get_dom", &[("page_title", "A & <b>")]);
+    assert!(frame["header"].as_str().unwrap().contains("<title>A &amp; &lt;b&gt;</title>"));
+    let rename = "Domain/rename_domain";
+    let names = [("domain", "alice.example"), ("new_domain", "bob.example")];
+    c.uapi_bad(A, rename, &names);
+    c.uapi_bad(A, rename, &[names[0], ("new_domain", "wonder.example"), ("docroot", "x")]);
+    let done = c.uapi_good(A, rename, &[names[0], ("new_domain", "wonder.example")]);
+    assert_eq!(done["message"], "The domain alice.example is wonder.example now.");
+    c.uapi_good(A, rename, &[("domain", "wonder.example"), ("new_domain", "alice.example")]);
     c.uapi_good(A, "Domain/temporary_domain_is_disabled", &[]);
     c.uapi_good(A, "EA4/get_php_recommendations", &[]);
     c.uapi_good(A, "EA4/get_recommendations", &[]);
@@ -276,6 +303,15 @@ fn facts() {
     assert_eq!(c.uapi_good(A, "Stats/list_sites", &[("engine", "awstats")]), json!([]));
     c.uapi_good(A, "Stats/list_stats_by_domain", &[("engine", "awstats"), ("domain", "alice.example")]);
     c.uapi_good(A, "StatsManager/get_configuration", &[]);
+    let save = "StatsManager/save_configuration";
+    let change = |domain: &str, name: &str, enabled: Value| {
+        json!([{ "domain": domain, "analyzers": [{ "name": name, "enabled": enabled }] }]).to_string()
+    };
+    c.uapi_good(A, save, &[("changes", &change("alice.example", "awstats", json!(0)))]);
+    c.uapi_bad(A, save, &[("changes", &change("alice.example", "awstats", json!(1)))]);
+    c.uapi_bad(A, save, &[("changes", &change("bob.example", "awstats", json!(0)))]);
+    c.uapi_bad(A, save, &[("changes", &change("alice.example", "other", json!(0)))]);
+    c.uapi_bad(A, save, &[("changes", "{")]);
 
     // Texts have no numbers.
     c.accept("StatsBar/get_stats", ": missing");

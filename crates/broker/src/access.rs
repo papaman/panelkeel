@@ -531,6 +531,8 @@ fn domain_rule<'a, S: system::System>(p: &Inner<S>, op: &'a domains::Op) -> Rule
         AddAlias { account, on: Some(_), .. } | AddAddon { account, .. } => using(account, &["addondomains"]),
         Remove { account: Some(account), domain, .. } => using(account, names::feature_of(p, account, domain)),
         Remove { account: None, domain, .. } => has(names::owner_of(p, domain), domain),
+        // Without a feature for the main domain, so that no team user can change it.
+        Rename { account, domain, .. } => using(account, names::feature_of(p, account, domain)),
         SetDocroot { account, .. } => using(account, &["subdomains", "addondomains"]),
         // Not for customers: it needs the privilege "cpanel-api".
         SetMainDocroot { account, .. } => using(account, NO_FEATURE),
@@ -921,7 +923,7 @@ fn stats_rule(op: &stats::Op) -> Rule<'_> {
         Traffic { account } => using(account, &["bandwidth"]),
         TrafficOfAll { .. } => LISTED,
         Limit { user, .. } => manage(user),
-        Visits { account, .. } => using(account, &["awstats"]),
+        Visits { account, .. } | Counting { account } | SetCounting { account, .. } => using(account, &["awstats"]),
         Visitors { account, .. } => using(account, &["lastvisits"]),
         WebErrors { account, .. } | ErrorFiles { account, .. } | ErrorFile { account, .. } => {
             using(account, &["errlog"])

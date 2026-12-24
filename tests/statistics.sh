@@ -65,6 +65,14 @@ is "visits of today" "$(uapi victim1 "[v for k,v in $day if k != 'bandwidth']" S
 is "where visitors come from" "$(uapi victim1 '[r["name"] for r in d["referrers"]]' PanelKeel get_visits_summary domain=victim1.example)" "['friend.example']"
 is "the newest visitors" "$(uapi victim1 'len(d), d[0]["ip"]' PanelKeel last_visitors domain=victim1.example)" "(6, '127.0.0.1')"
 is "a field stays a field" "$(uapi victim1 '[v["agent"] for v in d if v["bytes"] > 9999999], sum("99999999" in v["agent"] for v in d)' PanelKeel last_visitors domain=victim1.example)" "([], 1)"
+visits() { uapi victim1 'sum(v["hits"] for v in d["stats"].values())' Stats get_stats_daily domain=victim1.example; }
+before=$(visits)
+uapi victim1 d PanelKeel set_visit_counting domain=victim1.example counted=0 >/dev/null
+uapi attacker d PanelKeel set_visit_counting domain=shop.victim1.example counted=0 >/dev/null 2>&1 || true
+is "only the owner chooses" "$(uapi victim1 'sorted((w["website"], w["counted"]) for w in d)' PanelKeel list_visit_counting)" "[('shop.victim1.example', 1), ('victim1.example', 0)]"
+get victim1 / >/dev/null; all=$(logged $logs/victim1.example $logs/shop.victim1.example); counted "$all"
+is "traffic counts without visits" "$(bytes victim1) $(visits)" "$all $before"
+uapi victim1 d PanelKeel set_visit_counting domain=victim1.example counted=1 >/dev/null
 is "no addresses or secrets in the counts" "$(grep -c '127.0.0.1\|SECRET' "$dir/state/statistics/victim1.json" || true)" 0
 is "only root reads the counts" "$(stat -c %a "$dir/state/statistics" "$dir/state/statistics/victim1.json" | tr '\n' ' ')" "700 600 "
 

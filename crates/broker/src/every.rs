@@ -165,6 +165,7 @@ pub(crate) fn operations_of_parts(user: &str, domain: &str) -> Vec<AnyOp> {
             subdomain: format!("new.{domain}"),
             docroot: None,
         }),
+        AnyOp::Domains(Dom::Rename { account: u(), domain: d(), new: "stolen.example".into() }),
         AnyOp::Domains(Dom::SetDocroot { account: u(), domain: d(), docroot: "x".into() }),
         AnyOp::Domains(Dom::SetMainDocroot { account: u(), docroot: "public_html".into() }),
         AnyOp::Domains(Dom::AddRedirect {
@@ -1303,6 +1304,8 @@ fn stats_operations(user: &str, domain: &str) -> Vec<AnyOp> {
         TrafficOfAll { year: 2026, month: 12 },
         Limit { user: a(), megabytes: Some(1) },
         Visits { account: a(), domain: d() },
+        Counting { account: a() },
+        SetCounting { account: a(), domain: d(), on: false },
         Visitors { account: a(), domain: d(), most: 9 },
         WebErrors { account: a(), domain: d(), most: 9 },
         ErrorFiles { account: a(), domain: d() },

@@ -458,6 +458,7 @@ pub(crate) fn domain_to_prove(caller: &Caller, op: &Op) -> Option<(String, Strin
     }
     let (account, domain) = match op {
         Op::AddAlias { account, domain, .. } | Op::AddAddon { account, domain, .. } => (account, domain),
+        Op::Rename { account, new, .. } => (account, new),
         _ => return None,
     };
     let domain = validate::domain(domain).ok()?;
@@ -573,17 +574,17 @@ pub(crate) fn reseller_may_choose<S: system::System>(p: &Inner<S>, owner: &str, 
     not_the_servers(p, owner, domain, &HOST_NAME_ACCOUNTS)
 }
 
-/// The new name of every domain that ends with the main one, when that changes. Domains with a name of their own stay.
+/// The new name of every domain that ends with this one, when it changes. Domains with a name of their own stay.
 pub(crate) fn names_after<S: system::System>(
     p: &Inner<S>,
     user: &str,
+    old: &str,
     new: &str,
 ) -> Result<BTreeMap<String, String>, Failure> {
-    let main = &p.account(user)?.domain;
     let d = own(p, user);
-    let below_main = d.subdomains.keys().chain(d.aliases.keys()).filter(|n| below(n, main));
-    let names = below_main.map(|n| (n.clone(), format!("{}{new}", &n[..n.len() - main.len()])));
-    let map: BTreeMap<String, String> = names.chain([(main.clone(), new.to_owned())]).collect();
+    let below_old = d.subdomains.keys().chain(d.aliases.keys()).filter(|n| below(n, old));
+    let names = below_old.map(|n| (n.clone(), format!("{}{new}", &n[..n.len() - old.len()])));
+    let map: BTreeMap<String, String> = names.chain([(old.to_owned(), new.to_owned())]).collect();
     for to in map.values() {
         if to.len() > LONGEST_NAME {
             return reject(format!("The account has subdomains, and “{to}” would be too long."));
@@ -597,6 +598,15 @@ pub(crate) fn names_after<S: system::System>(
 
 /// The name of a new alias or addon domain.
 fn new_domain<S: system::System>(p: &Inner<S>, caller: &Caller, user: &str, text: &str) -> Result<String, Failure> {
+    let domain = new_name(p, caller, user, text)?;
+    if below(&p.account(user)?.domain, &domain) {
+        return reject("The account's main domain is part of this domain.");
+    }
+    Ok(domain)
+}
+
+/// A name for any domain that is not a subdomain.
+fn new_name<S: system::System>(p: &Inner<S>, caller: &Caller, user: &str, text: &str) -> Result<String, Failure> {
     let domain = validate::domain(text).map_err(Failure::Rejected)?;
     // Documented for aliases. The website answers to it anyway.
     let domain = bare(&domain).to_owned();
@@ -606,9 +616,6 @@ fn new_domain<S: system::System>(p: &Inner<S>, caller: &Caller, user: &str, text
     if by_customer {
         not_in_root_zones(p, &domain, &HOST_NAME_SUBDOMAINS)?;
         not_common(p, &domain)?;
-    }
-    if below(&p.account(user)?.domain, &domain) {
-        return reject("The account's main domain is part of this domain.");
     }
     Ok(domain)
 }
@@ -1084,6 +1091,18 @@ pub(crate) fn run<S: system::System>(p: &mut Inner<S>, caller: &Caller, op: Op) 
                 d.aliases.insert(domain.clone(), Alias { on, own_zone });
             })?;
             changed(p, user, domain, kind, notes)
+        }
+        Op::Rename { account: user, domain, new } => {
+            known(p, &user)?;
+            let old = name(&domain)?;
+            let kind = kind_of(p, &user, &old)?;
+            let new = match kind {
+                Kind::Main => new_name(p, caller, &user, &new)?,
+                Kind::Addon | Kind::Alias => new_domain(p, caller, &user, &new)?,
+                Kind::Sub => return reject("Only the main domain, addon domains and aliases can get another name."),
+            };
+            let notes = crate::accounts::renaming::run_domain(p, caller, &user, &old, &new)?;
+            changed(p, user, new, kind, notes)
         }
         Op::AddAddon { account: user, domain, subdomain, docroot } => {
             known(p, &user)?;

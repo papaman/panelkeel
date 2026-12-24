@@ -6,10 +6,12 @@ Visitors and traffic of each website, counted from Apache's logs, a monthly limi
 
 - API 1 `showbw`, `limitbw`; the limit of packages and `modifyacct`.
 - UAPI `Bandwidth`, `Stats` (`get_bandwidth`, `get_site_errors`, `get_stats_daily`), `LogManager`, `ResourceUsage` with bandwidth; API 2 `Stats::lastvisitors`.
-- Our own module `PanelKeel` for the screens: `get_traffic_summary`, `get_visits_summary`, `last_visitors`. Shapes: `conformance/panelkeel.json`.
+- Our own module `PanelKeel` for the screens: `get_traffic_summary`, `get_visits_summary`, `last_visitors`, `list_visit_counting`, `set_visit_counting`. Shapes: `conformance/panelkeel.json`.
 - **At the limit, every website of the account answers 503** with a short text, until the month ends, the limit rises, or an administrator opens them until the end of the day.
 - Visitor logs are saved daily in `~/logs`, and those of the month before are deleted, unless the customer or the [server's settings](settings.md) say otherwise.
 - **Shared passwords** (leech protection), our own functions `get_`, `set_` and `delete_leech_protection` in `PanelKeelFiles`, and `DirectoryProtection/list_directories`: counts from how many addresses each visitor of a folder with a password signed in within two hours. With too many, it closes the password, sends the visitor to a page for two hours, or only sends a message. Screen: “Shared passwords”.
+
+- Customers choose for each website whether its visitors are counted. Traffic always counts, for the limit, and so do sign-ins for shared passwords. Older numbers stay.
 
 ## What does not
 
@@ -17,6 +19,7 @@ Visitors and traffic of each website, counted from Apache's logs, a monthly limi
 - Limits count every 5 minutes, so an account can go past its limit in between.
 - No figures for every five minutes and none in other time zones; both are refused. Hours are kept for 31 days, days for two years, pages and referrers for 3 months.
 - `get_stats_daily` names `panelkeel` as its source, because neither of the two documented programs counted.
+- `StatsManager/save_configuration` keeps the four documented programs off, and refuses to turn one on, because none is there. Undocumented: `changes` has the shape of the answer.
 - No warning by mail before the limit. Removed accounts are not in `showbw`.
 - The websites of an account share one error log, and the answer says so.
 - Shared passwords are noticed with the next count, up to 5 minutes later. A folder below with its own rules for addresses (`RewriteEngine`) does not send visitors away. Not in archives of an account. API 2 `LeechProtect` is not there.

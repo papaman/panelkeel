@@ -1,12 +1,12 @@
-import { bytes, code, dateOf, el, may, note, number, t } from "../kit/dom.js";
+import { badge, button, bytes, code, dateOf, el, may, note, number, t } from "../kit/dom.js";
 import { uapi } from "../kit/api.js";
 import { field } from "../kit/form.js";
 import { bar, gauge, measure, measures } from "../kit/gauge.js";
-import { area, empty, section, show } from "../kit/screen.js";
+import { area, empty, say, section, show } from "../kit/screen.js";
 import { memory, table } from "../kit/table.js";
 import { picker } from "../shared/websites.js";
 
-const views = { websites: memory({ sort: 1, down: true }), months: memory({ down: true }), days: memory({ down: true }) };
+const views = { websites: memory({ sort: 1, down: true }), months: memory({ down: true }), days: memory({ down: true }), choices: memory() };
 /** `yyyy-mm` in words. */
 const monthName = (month) => new Intl.DateTimeFormat(document.documentElement.lang, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01`));
 /** Dates without a time are days of the server, not of the visitor's own time zone. */
@@ -110,7 +110,27 @@ const visits = area(async () => {
   return [where.box, numbers];
 });
 
+const choices = area(async () => {
+  const websites = await uapi("PanelKeel/list_visit_counting");
+  const set = (w) => async () => {
+    await uapi("PanelKeel/set_visit_counting", { domain: w.website, counted: w.counted ? 0 : 1 });
+    say(t(w.counted ? "customer.statistics.nowoff" : "customer.statistics.nowon", { name: w.website }));
+    await choices.reload();
+  };
+  return table({
+    name: t("customer.statistics.choose"),
+    rows: websites,
+    find: t("websites.find"),
+    columns: [
+      { name: t("websites.website"), value: (w) => w.website, wide: true },
+      { name: t("customer.statistics.visitors"), value: (w) => t(w.counted ? "customer.statistics.on" : "customer.statistics.off"), show: (w) => badge(w.counted ? "good" : "", t(w.counted ? "customer.statistics.on" : "customer.statistics.off")) },
+    ],
+    actions: (w) => [button(t(w.counted ? "customer.statistics.turnoff" : "customer.statistics.turnon"), set(w), { about: w.website })],
+  }, views.choices);
+});
+
 show(
   may("bandwidth") && section(t("customer.statistics.traffic"), { about: t("customer.statistics.trafficabout") }, traffic),
   may("awstats") && section(t("customer.statistics.visitors"), { about: t("customer.statistics.visitorsabout") }, visits),
+  may("awstats") && section(t("customer.statistics.choose"), { about: t("customer.statistics.chooseabout") }, choices),
 );

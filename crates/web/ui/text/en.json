@@ -705,7 +705,20 @@
       "ip": "IP address",
       "folder": "Website folder",
       "contact": "Contact address",
-      "created": "Created"
+      "created": "Created",
+      "first": "Where would you like to begin?",
+      "firstabout": "Your account is new. These are the usual first steps, and you can do them in any order.",
+      "firstclose": "Close these steps",
+      "firstwordpress": "Make a website with WordPress",
+      "firstwordpressabout": "The panel installs it. You write your pages in the browser.",
+      "firstfiles": "Bring your website here",
+      "firstfilesabout": "Upload its files or a ZIP file to the folder public_html.",
+      "firstbackups": "Restore from a backup",
+      "firstbackupsabout": "Files, databases and mail settings from an earlier backup.",
+      "firstmailboxes": "Create an email address",
+      "firstmailboxesabout": "With calendars and contacts, for your phone and computer.",
+      "firstpassword": "Choose your own password",
+      "firstpasswordabout": "Better than the one that was sent to you."
     },
     "domains": {
       "name": "Domains",
@@ -774,7 +787,14 @@
       "removeredirecttitle": "Remove the redirect from {from}?",
       "removeredirecttext": "The address then shows your own website again.",
       "redirectremoved": "Removed the redirect from {from}.",
-      "dns": "Mail and other DNS records of a domain are in the"
+      "dns": "Mail and other DNS records of a domain are in the",
+      "rename": "Rename",
+      "renametitle": "Give {domain} another name",
+      "renametext": "The website, mailboxes, DNS records and subdomains of this domain get the new name. The files stay where they are.",
+      "renamemail": "Mail to the old name no longer arrives. Mail programs must sign in with the new address. While it happens, for some seconds, your websites and mail do not answer.",
+      "renamemain": "This is the main domain of your account. Tell your provider about the new name.",
+      "newname": "New domain",
+      "renamed": "{domain} is {name} now."
     },
     "files": {
       "name": "File manager",
@@ -1073,7 +1093,15 @@
       "from": "Website",
       "codes": "Answers",
       "codesabout": "What the server answered. 200 is a page, 404 means that it does not exist, and 500 that a program failed.",
-      "code": "Answer"
+      "code": "Answer",
+      "choose": "Choose what is counted",
+      "chooseabout": "Turn off the counting of visitors for websites where you do not need it. Traffic is always counted, because it has a limit. Numbers from before stay.",
+      "on": "Counted",
+      "off": "Not counted",
+      "turnon": "Count visitors",
+      "turnoff": "Stop counting",
+      "nowon": "Visitors of {name} are counted from now on.",
+      "nowoff": "Visitors of {name} are no longer counted."
     },
     "logs": {
       "name": "Logs",

@@ -9,6 +9,27 @@ const wants = (part) => !PART || PART === part;
 const has = (name, all, wanted) => says(name, all, wanted);
 const home = await signIn(USER, PASSWORD);
 
+if (wants("home")) {
+  section("First steps and what is counted");
+  await open(home);
+  await page.waitForSelector("main .steps");
+  await inspect("first steps");
+  is("five beginnings", await page.$$eval("main .steps a", (all) => all.length), 5);
+  await press("button", "Close these steps");
+  await page.waitForFunction(() => !document.querySelector("main .steps"));
+  await open(home);
+  await page.waitForSelector("main .measures");
+  is("closed for good", await page.$$eval("main .steps", (all) => all.length), 0);
+  await open(`${home}/statistics`);
+  await press("button", "Stop counting csone.example");
+  has("the website is no longer counted", await message(), "no longer counted");
+  is("really", uapi("PanelKeel/list_visit_counting")[0].counted, 0);
+  await inspect("statistics with a choice");
+  await press("button", "Count visitors csone.example");
+  has("and again", await message(), "from now on");
+  quiet("first steps");
+}
+
 if (wants("terminal")) {
   section("Terminal");
   const shown = () => page.$eval(".terminal .paper", (e) => e.innerText.replaceAll("\u00a0", " "));
@@ -364,6 +385,34 @@ if (wants("html")) {
   is("is there as text", (await page.$eval(".editor textarea", (e) => e.value)).length, 300000);
   is("still nothing ran", await page.evaluate(() => window.pwned ?? null), null);
   quiet("HTML editor");
+}
+
+if (wants("domains")) {
+  section("Another name for a domain");
+  uapi("Park/park", { domain: "csalias.example" });
+  await open(`${home}/domains`);
+  await press("button", "Rename csalias.example");
+  await inspect("rename a domain");
+  await type("New domain", "cstwo.example");
+  await press("button", "Rename");
+  await page.waitForSelector("dialog [role=alert]:not([hidden])");
+  has("a domain of somebody else", await page.$eval("dialog [role=alert]", (e) => e.textContent), "exists already");
+  await type("New domain", "csnew.example");
+  await press("button", "Rename");
+  await done();
+  has("it is said", await message(), "csalias.example is csnew.example now.");
+  has("the list has it", await text(), "csnew.example");
+  await press("button", "Rename csone.example");
+  has("the main domain has a warning", await page.$eval("dialog", (e) => e.textContent), "Tell your provider");
+  await type("New domain", "csmain.example");
+  await press("button", "Rename");
+  await page.waitForFunction(() => !document.querySelector("dialog[open]"), { timeout: 60000 });
+  is("the main domain too", uapi("DomainInfo/list_domains").main_domain, "csmain.example");
+  await inspect("after another main domain");
+  uapi("Domain/rename_domain", { domain: "csmain.example", new_domain: "csone.example" });
+  await open(`${home}/domains`);
+  has("still signed in", await text(), "csone.example");
+  quiet("another name");
 }
 
 if (wants("dns")) {

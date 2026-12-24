@@ -2,7 +2,7 @@
 
 use crate::{Ctx, Handled, Handler, Stop, unexpected};
 use panelkeel_proto::external::{Button, Op, PROTOCOL, Reply};
-use panelkeel_proto::{Op as AnyOp, Reply as AnyReply, session::Service};
+use panelkeel_proto::{Op as AnyOp, Reply as AnyReply, integration, session::Service};
 use serde_json::{Value, json};
 
 pub const FUNCTIONS: &[(&str, Handler)] = &[
@@ -11,6 +11,25 @@ pub const FUNCTIONS: &[(&str, Handler)] = &[
     ("has_external_auth_modules_configured", |c| Ok(json!(u8::from(!buttons(c)?.is_empty())))),
     ("remove_authn_link", remove),
 ];
+
+/// Links in the customer's menu to other programs.
+pub const INTEGRATION: &[(&str, Handler)] = &[("fetch_url", |c| {
+    let op = integration::Op::Open { app: c.params.required("app")?.into(), context: None, attempt: 1 };
+    match c.call(AnyOp::Integration(op)) {
+        // The page without a sign-in if the program does not give another, which the broker decides. So there is only one.
+        Ok(AnyReply::Integration(integration::Reply::Go(url))) => Ok(json!({ "redirect_url": url, "url": url })),
+        Ok(AnyReply::Integration(integration::Reply::Wait(seconds))) => {
+            Err(format!("The program is not ready. Try again in {seconds} seconds.").into())
+        }
+        Ok(_) => Err(unexpected()),
+        Err(Stop::Denied) => {
+            Err("The address signs the customer in, so only the account's owner gets it, signed in with \
+                                  a browser."
+                .into())
+        }
+        Err(e) => Err(e),
+    }
+})];
 
 fn call(c: &Ctx, op: Op) -> Result<Reply, Stop> {
     match c.call(AnyOp::External(op))? {

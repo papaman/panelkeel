@@ -9,6 +9,7 @@ An account can have subdomains, addon domains, aliases (parked domains) and redi
 | UAPI `SubDomain` | `addsubdomain`, `delsubdomain`, `changedocroot`, `listsubdomains`, `getreservedsubdomains`, `validregex` |
 | UAPI `AddonDomain`, `Park` | `addaddondomain`, `deladdondomain`, `listaddondomains`; `park`, `unpark`, `listparkeddomains` |
 | UAPI `DomainInfo`, `DomainLookup` | `list_domains`, `domains_data`, `single_domain_data`, `primary_domain`, `main_domain_builtin_subdomain_aliases`; `countbasedomains`, `getbasedomains`, `getdocroot`, `getdocroots` |
+| UAPI `Domain` | `rename_domain` ([below](#another-name-for-a-domain)), `is_temporary_domain`, `temporary_domain_is_disabled` |
 | UAPI `Mime`, `Quota` | `add_redirect`, `delete_redirect`, `get_redirect`, `list_redirects`; `get_quota_info`, `get_local_quota_info` |
 | API 2 | 19 functions of `SubDomain`, `AddonDomain`, `Park` and `DomainLookup`, see [commands](commands.md), also through API 1's `cpanel` (its default version) |
 | API 1 | `convert_addon_*` ([below](#an-addon-domain-becomes-an-account)), `create_subdomain`, `create_parked_domain_for_user`, `delete_domain`, `set_primary_domain_docroot`, `get_domain_info`, `domainuserdata`, `getdomainowner`, `modifyacct`, `editquota`, `quota_enabled` |
@@ -57,6 +58,16 @@ The new account has the same owner and contact address, and a random password. F
 **If the account cannot be made**, everything goes back to the old one, also if it has more than its limits allow by now. **If the panel stops in the middle**, the next start puts the domain back, or goes on if the new account is there already. What moves is kept in the state file until then.
 
 Undocumented: waiting jobs count as `IN PROGRESS` where only three states are documented; a time that has not come is 0; `pkgname` is `default` if it is missing; the number of the job is in the reason of the answer.
+
+## Another name for a domain
+
+`Domain/rename_domain`, and “Rename” on the customers' screen, give the main domain, an addon domain or an alias another name. It is the same change that an administrator makes with `modifyacct` ([accounts](accounts.md)), for one domain: names below it, mailboxes with their messages, zones, redirects, statistics and the web disk follow. A power cut leaves all of the old names or all of the new ones.
+
+- **The new domain needs the same proof** as one that is added. Another account's domain, a public suffix and the server's names are refused.
+- **The files stay in their folder.** Documented is a new folder with the new name; `docroot` is refused instead, because programs have the path in their settings.
+- The feature is that of the kind of domain (`addondomains`, `parkeddomains`). The main domain needs none, and only the account's owner can change it, no team user. A billing system does not hear about it.
+- The account is suspended for some seconds. The owner's session goes on; those of mailboxes and team users end.
+- Refused with web applications or mailing lists, as for `modifyacct`.
 
 ## Disk limits
 

@@ -25,8 +25,13 @@ pub const LOG_MANAGER: &[(&str, Handler)] = &[
     ("set_settings", set_archive),
     ("view_error_log", error_file),
 ];
-pub const PANEL_KEEL: &[(&str, Handler)] =
-    &[("get_traffic_summary", summary), ("get_visits_summary", visits_summary), ("last_visitors", last_visitors)];
+pub const PANEL_KEEL: &[(&str, Handler)] = &[
+    ("get_traffic_summary", summary),
+    ("get_visits_summary", visits_summary),
+    ("last_visitors", last_visitors),
+    ("list_visit_counting", counting),
+    ("set_visit_counting", set_counting),
+];
 
 fn call(c: &Ctx, op: Op) -> Result<Reply, Stop> {
     match c.call(panelkeel_proto::Op::Stats(op))? {
@@ -416,6 +421,25 @@ fn summary(c: &Ctx) -> Handled {
         "used": used, "limit": limit, "stopped": limit.is_some_and(|l| used >= l) as u8, "websites": sites,
         "months": months,
     }))
+}
+
+fn counting(c: &Ctx) -> Handled {
+    let all = counted_websites(c)?;
+    Ok(all.into_iter().map(|(website, on)| json!({ "website": website, "counted": on as u8 })).collect())
+}
+
+/// Which websites have their visitors counted.
+pub(crate) fn counted_websites(c: &Ctx) -> Result<Vec<(String, bool)>, Stop> {
+    match call(c, Op::Counting { account: c.user.into() })? {
+        Reply::Counting(all) => Ok(all),
+        _ => Err(unexpected()),
+    }
+}
+
+fn set_counting(c: &Ctx) -> Handled {
+    let on = c.params.flag("counted")?.ok_or("The “counted” parameter is required.")?;
+    call(c, Op::SetCounting { account: c.user.into(), domain: domain(c)?, on })?;
+    Ok(json!(1))
 }
 
 fn visits_summary(c: &Ctx) -> Handled {

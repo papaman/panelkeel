@@ -316,6 +316,17 @@ impl Live {
         self.open.retain(|_, s| s.user != user);
     }
 
+    /// The open sessions of the account's owner, without those of mailboxes and team users: their logins name a domain.
+    pub(crate) fn of_owner(&self, user: &str) -> Vec<(String, Session)> {
+        let own = |s: &Session| s.user == user && s.login == user && s.service != Service::Mail;
+        self.open.iter().filter(|(_, s)| own(s)).map(|(k, s)| (k.clone(), s.clone())).collect()
+    }
+
+    /// Goes on with sessions that ended for a moment only.
+    pub(crate) fn go_on(&mut self, sessions: Vec<(String, Session)>) {
+        self.open.extend(sessions);
+    }
+
     /// The same for one team user.
     pub(crate) fn end_member(&mut self, login: &str) {
         let stays = |s: &Session| s.service == Service::Mail || s.login != login;
@@ -890,6 +901,7 @@ pub(crate) fn only_reads(op: &AnyOp) -> bool {
             | AnyOp::Stats(
                 stats::Op::Traffic { .. }
                     | stats::Op::Visits { .. }
+                    | stats::Op::Counting { .. }
                     | stats::Op::Visitors { .. }
                     | stats::Op::WebErrors { .. }
                     | stats::Op::ErrorFiles { .. }

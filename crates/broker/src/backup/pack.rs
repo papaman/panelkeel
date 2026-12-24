@@ -74,7 +74,7 @@ const NEVER: &[&str] = &[
     "two-factor sign-in",
     "sign-ins with other providers",
     "links to other programs",
-    "traffic statistics",
+    "traffic statistics, and which websites have their visitors counted",
     "the web server's logs",
     "dynamic DNS names",
     "choices about greylisting and virus scans",

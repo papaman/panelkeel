@@ -23,6 +23,15 @@ pub enum Op {
         account: String,
         domain: String,
     },
+    /// Whether visits of each website are counted.
+    Counting {
+        account: String,
+    },
+    SetCounting {
+        account: String,
+        domain: String,
+        on: bool,
+    },
     /// The newest visits, from the web server's log.
     Visitors {
         account: String,
@@ -182,6 +191,8 @@ pub enum Reply {
         visits: Visits,
         today: String,
     },
+    /// Name of the website, and whether its visits are counted.
+    Counting(Vec<(String, bool)>),
     Visitors(Vec<Visitor>),
     Lines(Vec<String>),
     Files(Vec<LogFile>),
