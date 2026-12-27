@@ -1,5 +1,7 @@
 # PanelKeel
 
+**[Daily blog: what we did today](updates/README.md)**
+
 An open source hosting panel in Rust that aims to be compatible with the hosting APIs that billing systems and tools already use: `whmapi1`, UAPI and API 2. It is an independent project, not affiliated with any other panel or its maker.
 
 **This is early software: do not use it on a real server.** Nobody outside the project has reviewed its security yet, and there are no releases, no signed packages and no updates.
@@ -10,7 +12,7 @@ An open source hosting panel in Rust that aims to be compatible with the hosting
 |---|---|
 | ![Accounts, disk space, load and what needs attention](docs/images/administrator.png) | ![A linked mail server](docs/images/linked-servers.png) |
 
-The pictures show test data. [What changed lately](updates/README.md) · [Report a security problem](SECURITY.md) · [Contribute](CONTRIBUTING.md)
+The pictures show test data. [Daily blog](updates/README.md) · [Report a security problem](SECURITY.md) · [Contribute](CONTRIBUTING.md)
 
 ## What works
 
